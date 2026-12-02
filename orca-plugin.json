@@ -1,0 +1,98 @@
+{
+  "manifestVersion": 2,
+  "id": "github-issues",
+  "name": "GitHub Issues",
+  "version": "0.1.0",
+  "description": "See the current workspace's GitHub issues in Orca's right sidebar, using your GitHub CLI login.",
+  "engines": {
+    "orca": ">=1.4.248"
+  },
+  "execution": "trusted-worker",
+  "pluginApi": 1,
+  "main": "src/worker.ts",
+  "contributes": {
+    "panels": [
+      {
+        "id": "issues",
+        "title": "Issues",
+        "icon": "bug",
+        "entry": "src/panel.tsx",
+        "ui": "components"
+      }
+    ],
+    "settings": [
+      {
+        "key": "openLinksIn",
+        "title": "Open links in",
+        "description": "Choose whether issue links open in your system browser or Orca's built-in browser.",
+        "type": "string",
+        "enum": ["system", "orca"],
+        "enumLabels": ["System browser", "Orca browser"],
+        "default": "system"
+      },
+      {
+        "key": "orcaPlacement",
+        "title": "Orca browser placement",
+        "description": "When opening in Orca's browser, use a right split pane or a new tab.",
+        "type": "string",
+        "enum": ["split", "tab"],
+        "enumLabels": ["Right split pane", "New tab"],
+        "default": "split"
+      },
+      {
+        "key": "defaultAgent",
+        "title": "Default agent",
+        "description": "Agent id to preselect in Start Agent, from `orca agent installed` (for example `opencode2`). Leave empty to use Orca's default agent.",
+        "type": "string",
+        "default": "",
+        "placeholder": "Orca default",
+        "maxLength": 100
+      },
+      {
+        "key": "defaultBaseBranch",
+        "title": "Default base branch",
+        "description": "What Start Agent preselects as the base branch.",
+        "type": "string",
+        "enum": ["current", "repo"],
+        "enumLabels": ["Current branch", "Repository default"],
+        "default": "current"
+      },
+      {
+        "key": "promptClosing",
+        "title": "Prompt closing instructions",
+        "description": "Added after the issue context and GitHub discussion command. Leave empty to omit it.",
+        "type": "string",
+        "default": "Implement the fix, run the relevant tests, and summarize what was the issue and what changed.",
+        "multiline": true,
+        "maxLength": 4000
+      }
+    ],
+    "commands": [
+      {
+        "id": "github-issues.toggle-panel",
+        "title": "GitHub Issues: Toggle panel",
+        "action": "sidebar.right.toggle"
+      }
+    ],
+    "statusBarItems": [
+      {
+        "id": "needs-input",
+        "icon": "warning",
+        "tone": "warning",
+        "tooltip": "GitHub issue agents needing input",
+        "command": "github-issues.toggle-panel"
+      }
+    ]
+  },
+  "capabilities": [
+    {
+      "kind": "workspace:read"
+    },
+    {
+      "kind": "storage:own"
+    },
+    {
+      "kind": "settings:own"
+    }
+  ]
+}
