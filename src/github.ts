@@ -534,6 +534,10 @@ function buildSearchQuery(repo: RepoRef, options: IssueListOptions): string {
   return query.join(' ')
 }
 
+export function issueMatchesFilter(issue: GitHubIssue, filter: IssueFilter): boolean {
+  return filter === 'all' || issue.state === filter
+}
+
 export async function fetchIssues(
   repo: RepoRef,
   options: IssueListOptions
@@ -553,6 +557,7 @@ export async function fetchIssues(
   const issues: GitHubIssue[] = []
   let page = 1
   let totalCount: number | undefined
+  let skippedByState = 0
   let hasMore = false
 
   while (issues.length < cap && page <= 10) {
@@ -577,6 +582,10 @@ export async function fetchIssues(
     for (const item of items) {
       const issue = mapIssue(item)
       if (!issue) continue
+      if (!issueMatchesFilter(issue, options.filter)) {
+        skippedByState += 1
+        continue
+      }
       if (issues.length >= cap) {
         hasMore = true
         break
@@ -590,6 +599,9 @@ export async function fetchIssues(
     page++
   }
 
+  if (totalCount !== undefined) {
+    totalCount = Math.max(0, totalCount - skippedByState)
+  }
   return { issues, hasMore, totalCount }
 }
 

@@ -7,6 +7,7 @@ import { assert, test } from 'orca/testing'
 import {
   collectPullRequests,
   detectRepo,
+  issueMatchesFilter,
   labelTone,
   mapComment,
   mapIssue,
@@ -158,6 +159,17 @@ test('maps an issue detail and its comments', () => {
   assert.equal(long?.body.length, 8_000)
   assert.equal(long?.truncated, true)
   assert.equal(mapComment(null), null)
+})
+
+test('matches only issues in the selected state tab', () => {
+  const open = sampleIssue()
+  const closed = sampleIssue({ number: 43, state: 'closed' })
+  assert.equal(issueMatchesFilter(open, 'open'), true)
+  assert.equal(issueMatchesFilter(open, 'closed'), false)
+  assert.equal(issueMatchesFilter(closed, 'closed'), true)
+  assert.equal(issueMatchesFilter(closed, 'open'), false)
+  assert.equal(issueMatchesFilter(open, 'all'), true)
+  assert.equal(issueMatchesFilter(closed, 'all'), true)
 })
 
 test('maps a labeled issue event', () => {

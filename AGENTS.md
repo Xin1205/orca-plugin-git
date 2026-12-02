@@ -49,6 +49,9 @@ Orca transpiles TS/TSX at load; there is no build step.
 - Cache lists/details/meta for 3 minutes. Search is globally throttled to one request every
   2 seconds. Focus revalidation is throttled to 5 seconds. Linked workspace status refreshes every
   20 seconds while visible.
+- The refresh buttons always send `refresh: true`, bypass the TTL caches, fetch live data and
+  replace the current snapshot. Filter returned issues against the selected Open/Closed state so
+  GitHub's list-index lag cannot show closed issues in Open.
 
 ## Behavior guardrails
 
@@ -107,7 +110,7 @@ DOM APIs.
 
 - Prefer `Stack gap="sm"` for cards and `Row gap="xs"` for metadata.
 - Avoid deeply nested cards and repeated borders.
-- Keep spinners in a fixed slot so headers do not jump.
+- Keep spinners in a fixed slot matching the adjacent `xs` control (24×24) so headers do not jump.
 - Destructive actions use an inline confirmation callout with Cancel and a danger action.
 - Inline editors use **Write / Preview** and a small Cancel/Save row.
 - Keep old content visible while refreshing; never flash an empty state.

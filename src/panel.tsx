@@ -470,7 +470,11 @@ async function loadDetail(
     return
   }
   if (detailInFlight) {
-    queuedDetail = { issue, repo, refresh }
+    queuedDetail = {
+      issue,
+      repo,
+      refresh: refresh || (queuedDetail?.refresh ?? false)
+    }
     detailSeq++
     return
   }
@@ -1656,7 +1660,7 @@ function IssueListView() {
         <Row gap="xs" align="center">
           <Badge tone="accent">{countLabel}</Badge>
           {busy ? (
-            <Box width={32} height={32} align="center" justify="center" shrink={false}>
+            <Box width={24} height={24} align="center" justify="center" shrink={false}>
               <Spinner label="Loading issues" labelHidden />
             </Box>
           ) : (
@@ -3050,7 +3054,7 @@ function IssueDetailView({ issue: selectedIssue }: { issue: GitHubIssue }) {
             />
           )}
           {busy ? (
-            <Box width={32} height={32} align="center" justify="center" shrink={false}>
+            <Box width={24} height={24} align="center" justify="center" shrink={false}>
               <Spinner label="Loading issue" labelHidden />
             </Box>
           ) : (

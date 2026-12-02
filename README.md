@@ -47,6 +47,9 @@ orca plugin dev watch .
 - Browses open, closed or all issues, with search, sorting and filters for assignee, author, label,
   milestone and workspace state.
 - Searches GitHub only when you press Enter, with a global throttle and a three-minute cache.
+- The refresh buttons always bypass the cache and fetch live data, replacing the current list or
+  detail. Open/Closed rows are filtered against the selected tab, so GitHub's list-index lag cannot
+  leave a closed issue under Open.
 - Opens issues inside the panel: description, labels, milestone, comments and activity.
 - Shows linked pull requests, including cross-repository PRs, with Open/Merged/Closed state.
 - Opens GitHub links in your system browser or Orca's built-in browser.

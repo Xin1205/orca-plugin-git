@@ -1594,6 +1594,79 @@ test('sends sort and filter options to the worker', async () => {
   await view.unmount()
 })
 
+test('refresh buttons force a fresh list and detail request', async () => {
+  const listRefreshes: boolean[] = []
+  const detailRefreshes: boolean[] = []
+  const view = await mount(panel, {
+    host: detailHost({
+      'issues.list': (input: { refresh?: boolean }) => {
+        listRefreshes.push(input.refresh === true)
+        return { snapshot: sampleSnapshot() }
+      },
+      'issues.detail': (input: { refresh?: boolean }) => {
+        detailRefreshes.push(input.refresh === true)
+        return { detail: sampleDetail() }
+      }
+    })
+  })
+  await view.settled()
+
+  await view.press({ type: 'IconButton', label: 'Refresh issues' })
+  await view.settled()
+  assert.equal(listRefreshes.at(-1), true)
+
+  const row = view.find({ type: 'ListItem' })
+  assert.ok(row)
+  await view.press(row)
+  await view.settled()
+  assert.equal(detailRefreshes.at(-1), false)
+
+  await view.press({ type: 'IconButton', label: 'Refresh issue' })
+  await view.settled()
+  assert.equal(detailRefreshes.at(-1), true)
+  assert.deepEqual(view.errors, [])
+  await view.unmount()
+})
+
+test('refreshing an issue replaces the visible detail', async () => {
+  const original = sampleDetail()
+  const refreshed = sampleDetail({
+    issue: {
+      ...original.issue,
+      title: 'Freshly refreshed issue',
+      body: 'This body came from the refresh.'
+    }
+  })
+  const refreshes: boolean[] = []
+  const view = await mount(panel, {
+    host: detailHost({
+      'issues.detail': (input: { refresh?: boolean }) => {
+        refreshes.push(input.refresh === true)
+        return { detail: input.refresh ? refreshed : original }
+      }
+    })
+  })
+  await view.settled()
+  const row = view.find({ type: 'ListItem' })
+  assert.ok(row)
+  await view.press(row)
+  await view.settled()
+  assert.ok(view.find({ text: 'Add keyboard shortcuts for issue filters' }))
+
+  await view.press({ type: 'IconButton', label: 'Refresh issue' })
+  await view.settled()
+  assert.equal(refreshes.at(-1), true)
+  assert.ok(view.find({ text: 'Freshly refreshed issue' }))
+  assert.equal(view.find({ text: 'Add keyboard shortcuts for issue filters' }), null)
+  assert.ok(
+    view
+      .findAll({ type: 'Markdown' })
+      .some((markdown) => String(markdown.props.content).includes('This body came from the refresh.'))
+  )
+  assert.deepEqual(view.errors, [])
+  await view.unmount()
+})
+
 test('revalidates when the panel becomes visible again', async () => {
   const refreshes: boolean[] = []
   const view = await mount(panel, {

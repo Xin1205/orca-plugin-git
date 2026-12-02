@@ -41,7 +41,7 @@ import {
 } from './protocol'
 
 const CACHE_TTL_MS = 3 * 60_000
-const CACHE_VERSION = 'v8'
+const CACHE_VERSION = 'v9'
 const MAX_COMMENT_LENGTH = 65_536
 let statusTimer: ReturnType<typeof setInterval> | null = null
 const DEFAULT_LIMIT = 20
