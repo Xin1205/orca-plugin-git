@@ -125,9 +125,8 @@ This repository is set up as a public community plugin: manifest format 2, MIT l
 public repository ready for the `orca-plugin` topic. The community directory lists plugins
 automatically; there is no PR or submission form.
 
-1. **Add cover art.** Use a 16:10 image, at least 800×500 (1600×1000 recommended), PNG/JPEG/WEBP,
-   at most 1 MB. Add it to the manifest as `cover` with accurate `alt` text. Optional screenshots
-   are at least 1280×800.
+1. **Cover art.** `assets/cover.jpg` is the current 1600×1000 cover. Optional screenshots must be
+   at least 1280×800; add them to the manifest as `screenshots` when available.
 2. **Add the topic.** This tells the directory to scan the repository:
 
    ```sh

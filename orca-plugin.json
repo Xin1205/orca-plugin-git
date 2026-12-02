@@ -7,6 +7,10 @@
   "description": "See the current workspace's GitHub issues in Orca's right sidebar, using your GitHub CLI login.",
   "license": "MIT",
   "repository": "https://github.com/niraj-khatiwada/orca-plugin-git",
+  "cover": {
+    "path": "assets/cover.jpg",
+    "alt": "GitHub Issues for Orca cover with a sample issue list, Start Agent form, and the headline Every issue, one agent away."
+  },
   "engines": {
     "orca": ">=1.4.248"
   },
