@@ -11,6 +11,13 @@
     "path": "assets/cover.jpg",
     "alt": "GitHub Issues for Orca cover with a sample issue list, Start Agent form, and the headline Every issue, one agent away."
   },
+  "screenshots": [
+    {
+      "path": "assets/screenshot-issues.png",
+      "alt": "The GitHub Issues panel showing an issue list, Start Agent form and comment timeline inside Orca.",
+      "caption": "Browse issues, start an agent and triage comments without leaving Orca."
+    }
+  ],
   "engines": {
     "orca": ">=1.4.248"
   },
