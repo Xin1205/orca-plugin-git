@@ -1493,7 +1493,7 @@ function IssueRow({
               onPress={() => showDetail(issue)}
             >
               <Stack gap="xs">
-                <Text size="sm" weight="semibold">
+                <Text size="xs" weight="semibold">
                   {issue.title}
                 </Text>
                 <Row gap="xs" align="center" wrap>
@@ -1518,7 +1518,7 @@ function IssueRow({
             icon={statusIcon}
             label={statusLabelText}
             tooltip={statusTooltip}
-            size="sm"
+            size="xs"
             variant="ghost"
             tone={statusTone}
             onPress={() =>
@@ -1530,7 +1530,7 @@ function IssueRow({
           icon="open-external"
           label={`Open issue #${issue.number} on GitHub`}
           tooltip="Open on GitHub"
-          size="sm"
+          size="xs"
           variant="ghost"
           onPress={() => openIssue(issue.url)}
         />
@@ -1646,7 +1646,7 @@ function IssueListView() {
                 icon="open-external"
                 label="Open issues on GitHub"
                 tooltip="Open issues on GitHub"
-                size="sm"
+                size="xs"
                 variant="ghost"
                 onPress={() => openIssue(repoIssuesUrl)}
               />
@@ -1664,6 +1664,7 @@ function IssueListView() {
               icon="refresh"
               label="Refresh issues"
               tooltip="Refresh issues"
+              size="xs"
               onPress={() => void load(true)}
             />
           )}
@@ -1709,7 +1710,7 @@ function IssueListView() {
         </Box>
         <Button
           variant={currentFiltersOpen ? 'solid' : 'outline'}
-          size="sm"
+          size="xs"
           disabled={!current}
           onPress={() => {
             const next = !currentFiltersOpen
@@ -1821,7 +1822,7 @@ function IssueListView() {
                 />
               </>
             ) : null}
-            <Button variant="ghost" size="sm" onPress={clearFilters}>
+            <Button variant="ghost" size="xs" onPress={clearFilters}>
               Clear filters
             </Button>
           </Stack>
@@ -1914,7 +1915,7 @@ function IssueListView() {
             Updated <RelativeTime at={current.fetchedAt} />
           </Text>
           {hasMore && currentLimit < MAX_VISIBLE ? (
-            <Button variant="ghost" size="sm" disabled={busy} onPress={loadMore}>
+            <Button variant="ghost" size="xs" disabled={busy} onPress={loadMore}>
               Load more
             </Button>
           ) : (
@@ -2015,14 +2016,14 @@ function eventAction(event: IssueEvent) {
       return (
         <Text size="xs">
           added this to the{' '}
-          <Text weight="medium">{event.milestone ?? 'unknown'}</Text> milestone
+          <Text size="xs" weight="medium">{event.milestone ?? 'unknown'}</Text> milestone
         </Text>
       )
     case 'demilestoned':
       return (
         <Text size="xs">
           removed this from the{' '}
-          <Text weight="medium">{event.milestone ?? 'unknown'}</Text> milestone
+          <Text size="xs" weight="medium">{event.milestone ?? 'unknown'}</Text> milestone
         </Text>
       )
     case 'closed':
@@ -2123,7 +2124,7 @@ function LinkedWorkspaceCard({ workspaces }: { workspaces: LinkedWorkspace[] }) 
     <Box border radius="md" padding="sm" background="card">
       <Stack gap="sm">
         <Row justify="between" align="center">
-          <Text size="sm" weight="semibold">
+          <Text size="xs" weight="semibold">
             Orca workspace{workspaces.length === 1 ? '' : 's'}
           </Text>
           {workspaces.length > 1 && (
@@ -2154,7 +2155,7 @@ function LinkedWorkspaceCard({ workspaces }: { workspaces: LinkedWorkspace[] }) 
                       ) : (
                         <Button
                           variant="ghost"
-                          size="sm"
+                          size="xs"
                           icon={status.icon}
                           tone={status.tone}
                           tooltip={status.tooltip}
@@ -2280,7 +2281,7 @@ function EditIssueForm({
     <Box border radius="md" padding="sm" background="card">
       <Stack gap="sm">
         <Row justify="between" align="center">
-          <Text weight="semibold" size="sm">
+          <Text weight="semibold" size="xs">
             Edit issue
           </Text>
           {busy && <Spinner label="Saving issue" labelHidden />}
@@ -2332,10 +2333,10 @@ function EditIssueForm({
           </Callout>
         )}
         <Row justify="end">
-          <Button variant="ghost" size="sm" disabled={busy} onPress={onCancel}>
+          <Button variant="ghost" size="xs" disabled={busy} onPress={onCancel}>
             Cancel
           </Button>
-          <Button size="sm" disabled={busy || !title.trim()} onPress={onSave}>
+          <Button size="xs" disabled={busy || !title.trim()} onPress={onSave}>
             Save
           </Button>
         </Row>
@@ -2353,7 +2354,7 @@ function LinkedPullRequestsCard({
   return (
     <Box border radius="md" padding="sm" background="card">
       <Stack gap="sm">
-        <Text size="sm" weight="semibold">
+        <Text size="xs" weight="semibold">
           Pull requests
         </Text>
         {pullRequests.map((pullRequest) => (
@@ -2373,7 +2374,7 @@ function LinkedPullRequestsCard({
                 icon="open-external"
                 label={`Open pull request #${pullRequest.number} on GitHub`}
                 tooltip="Open on GitHub"
-                size="sm"
+                size="xs"
                 variant="ghost"
                 onPress={() => openIssue(pullRequest.url)}
               />
@@ -2398,7 +2399,7 @@ function CreatedPromptCard() {
       <Stack gap="sm">
         <Row justify="between" align="center" gap="sm">
           <Stack gap="xs">
-            <Text size="sm" weight="semibold">
+            <Text size="xs" weight="semibold">
               {`Agent prompt · #${current.issueNumber}`}
             </Text>
             <Text muted size="xs">
@@ -2406,7 +2407,7 @@ function CreatedPromptCard() {
               nothing is sent automatically.
             </Text>
           </Stack>
-          <Button variant="ghost" size="sm" onPress={() => set(createdPrompt, null)}>
+          <Button variant="ghost" size="xs" onPress={() => set(createdPrompt, null)}>
             Dismiss
           </Button>
         </Row>
@@ -2494,7 +2495,7 @@ function CommentEditor({
         />
       )}
       <Row justify="end">
-        <Button size="sm" disabled={disabled || !body.trim()} onPress={onSubmit}>
+        <Button size="xs" disabled={disabled || !body.trim()} onPress={onSubmit}>
           Comment
         </Button>
       </Row>
@@ -2515,7 +2516,7 @@ function EditCommentEditor({
   const preview = read(editingCommentPreview)
   return (
     <Stack gap="sm">
-      <Text weight="semibold" size="sm">
+      <Text weight="semibold" size="xs">
         Edit comment
       </Text>
       <Tabs
@@ -2547,10 +2548,10 @@ function EditCommentEditor({
         />
       )}
       <Row justify="end">
-        <Button variant="ghost" size="sm" disabled={disabled} onPress={onCancel}>
+        <Button variant="ghost" size="xs" disabled={disabled} onPress={onCancel}>
           Cancel
         </Button>
-        <Button size="sm" disabled={disabled || !body.trim()} onPress={onSave}>
+        <Button size="xs" disabled={disabled || !body.trim()} onPress={onSave}>
           Save
         </Button>
       </Row>
@@ -2816,7 +2817,7 @@ function IssueDetailView({ issue: selectedIssue }: { issue: GitHubIssue }) {
                   <>
                     <Button
                       variant="ghost"
-                      size="sm"
+                      size="xs"
                       disabled={
                         controlsDisabled ||
                         currentEditingComment?.id === comment.id ||
@@ -2844,7 +2845,7 @@ function IssueDetailView({ issue: selectedIssue }: { issue: GitHubIssue }) {
                 )}
                 <Button
                   variant="ghost"
-                  size="sm"
+                  size="xs"
                   disabled={controlsDisabled || currentEditingComment?.id === comment.id}
                   onPress={() => quoteComment(comment)}
                 >
@@ -2869,7 +2870,7 @@ function IssueDetailView({ issue: selectedIssue }: { issue: GitHubIssue }) {
                       <Row justify="end">
                         <Button
                           variant="ghost"
-                          size="sm"
+                          size="xs"
                           disabled={controlsDisabled}
                           onPress={cancelDeleteComment}
                         >
@@ -2878,7 +2879,7 @@ function IssueDetailView({ issue: selectedIssue }: { issue: GitHubIssue }) {
                         <Button
                           variant="solid"
                           tone="danger"
-                          size="sm"
+                          size="xs"
                           disabled={controlsDisabled}
                           onPress={deleteCommentNow}
                         >
@@ -2899,7 +2900,7 @@ function IssueDetailView({ issue: selectedIssue }: { issue: GitHubIssue }) {
                   </Text>
                   <Button
                     variant="ghost"
-                    size="sm"
+                    size="xs"
                     disabled={controlsDisabled}
                     onPress={clearReply}
                   >
@@ -3043,7 +3044,7 @@ function IssueDetailView({ issue: selectedIssue }: { issue: GitHubIssue }) {
               label="Edit issue title and body"
               tooltip="Edit issue"
               variant="ghost"
-              size="sm"
+              size="xs"
               disabled={!currentDetail || updating}
               onPress={openEditIssue}
             />
@@ -3057,17 +3058,10 @@ function IssueDetailView({ issue: selectedIssue }: { issue: GitHubIssue }) {
               icon="refresh"
               label="Refresh issue"
               tooltip="Refresh issue"
+              size="xs"
               onPress={refreshDetail}
             />
           )}
-          <IconButton
-            icon="open-external"
-            label="Open issue on GitHub"
-            tooltip="Open on GitHub"
-            variant="outline"
-            size="xs"
-            onPress={() => openIssue(issue.url)}
-          />
         </Row>
       </Row>
 
@@ -3090,11 +3084,14 @@ function IssueDetailView({ issue: selectedIssue }: { issue: GitHubIssue }) {
               <Text muted size="xs">
                 · {issue.author ?? 'unknown'} opened <RelativeTime at={issue.createdAt} />
               </Text>
-              {issue.comments > 0 && (
-                <Text muted size="xs">
-                  · {issue.comments} {issue.comments === 1 ? 'comment' : 'comments'}
-                </Text>
-              )}
+              <IconButton
+                icon="open-external"
+                label="Open issue on GitHub"
+                tooltip="Open on GitHub"
+                variant="outline"
+                size="xs"
+                onPress={() => openIssue(issue.url)}
+              />
             </Row>
             {visibleLabels.length > 0 && (
               <Row gap="xs" wrap>
@@ -3148,7 +3145,7 @@ function IssueDetailView({ issue: selectedIssue }: { issue: GitHubIssue }) {
         <Box border radius="md" padding="sm" background="card">
           <Stack gap="sm">
             <Row justify="between" align="center">
-              <Text weight="semibold" size="sm">
+              <Text weight="semibold" size="xs">
                 Start Agent
               </Text>
               {currentStartBusy && <Spinner label="Starting agent" labelHidden />}
@@ -3295,13 +3292,13 @@ function IssueDetailView({ issue: selectedIssue }: { issue: GitHubIssue }) {
               <Row gap="xs" align="center">
                 <Button
                   variant="ghost"
-                  size="sm"
+                  size="xs"
                   disabled={currentStartBusy}
                   onPress={() => set(startOpen, false)}
                 >
                   {currentStartResult ? 'Close' : 'Cancel'}
                 </Button>
-                <Button size="sm" disabled={!canStart} onPress={startIssue}>
+                <Button size="xs" disabled={!canStart} onPress={startIssue}>
                   Start agent
                 </Button>
               </Row>
@@ -3377,7 +3374,7 @@ function IssueDetailView({ issue: selectedIssue }: { issue: GitHubIssue }) {
                     <Button
                       variant="solid"
                       tone="danger"
-                      size="sm"
+                      size="xs"
                       disabled={controlsDisabled}
                       onPress={() => changeState('closed', 'completed')}
                     >
@@ -3394,7 +3391,7 @@ function IssueDetailView({ issue: selectedIssue }: { issue: GitHubIssue }) {
                     </Button>
                     <Button
                       variant="ghost"
-                      size="sm"
+                      size="xs"
                       disabled={controlsDisabled}
                       onPress={() => set(pendingState, null)}
                     >
@@ -3550,7 +3547,7 @@ function IssueDetailView({ issue: selectedIssue }: { issue: GitHubIssue }) {
           <Stack gap="md">
             <Row justify="between" align="center">
               <Row gap="sm" align="center">
-                <Text weight="semibold" size="sm">
+                <Text weight="semibold" size="xs">
                   Activity
                 </Text>
                 <Checkbox
@@ -3590,7 +3587,7 @@ function IssueDetailView({ issue: selectedIssue }: { issue: GitHubIssue }) {
                   </Text>
                   <Button
                     variant="ghost"
-                    size="sm"
+                    size="xs"
                     disabled={controlsDisabled || commentsBusy}
                     onPress={() => void loadMoreComments()}
                   >
@@ -3605,7 +3602,7 @@ function IssueDetailView({ issue: selectedIssue }: { issue: GitHubIssue }) {
             <>
               <Separator />
               <Stack gap="sm">
-                <Text weight="semibold" size="sm">
+                <Text weight="semibold" size="xs">
                   Add a comment
                 </Text>
                 <CommentEditor
