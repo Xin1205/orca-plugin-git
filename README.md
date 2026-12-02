@@ -3,6 +3,8 @@
 An Orca plugin that brings GitHub issues into Orca's right sidebar, links them to issue worktrees,
 and starts coding agents directly from an issue.
 
+![GitHub Issues for Orca cover](assets/cover.jpg)
+
 This is a **trusted-worker** plugin. It uses your existing GitHub CLI login, keeps no token of its
 own, and never rewrites Orca's UI with HTML or custom CSS.
 
