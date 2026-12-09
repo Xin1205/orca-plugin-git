@@ -85,18 +85,18 @@ function cliErrorText(error: unknown): string {
 
 function nextStepFor(message: string): string {
   if (/confirm the launch outcome|launch outcome|operation.*unknown/i.test(message)) {
-    return 'The agent may have started. Check Orca’s agent tabs before launching it again; if it is not there, launch it from the new workspace.'
+    return 'agent 可能已經啟動了。再次啟動前，請先看看 Orca 的 agent 分頁；如果沒有，再從新工作區啟動。'
   }
   if (/invalid reference|unknown revision|not a valid object name|bad revision/i.test(message)) {
-    return 'The repository may have no commits yet, or the base branch does not exist. Commit something or choose an existing base branch.'
+    return '這個儲存庫可能還沒有任何提交，或基底分支不存在。請先提交一次，或選擇既有的基底分支。'
   }
   if (/agent.*(not found|unknown|unavailable)|unknown agent/i.test(message)) {
-    return 'Install that agent in Orca or choose another agent.'
+    return '請在 Orca 安裝該 agent，或改選其他 agent。'
   }
   if (/already exists|already checked out/i.test(message)) {
-    return 'Choose a different workspace name or base branch.'
+    return '請換一個工作區名稱或基底分支。'
   }
-  return 'Check the Orca worktree logs and try again.'
+  return '請查看 Orca 的 worktree 紀錄後再試一次。'
 }
 
 function cliProblem(
@@ -108,8 +108,8 @@ function cliProblem(
   if (value?.code === 'ENOENT') {
     return {
       code: 'orca_cli_missing',
-      message: 'Orca CLI was not found.',
-      next: 'Open Orca normally and try again.'
+      message: '找不到 Orca CLI。',
+      next: '請正常開啟 Orca 後再試一次。'
     }
   }
   const message = cliErrorText(error) || fallback
@@ -149,7 +149,7 @@ export async function listInstalledAgents(): Promise<{
     }
     return { agents }
   } catch (error) {
-    return { problem: cliProblem(error, 'Could not list installed agents.') }
+    return { problem: cliProblem(error, '無法列出已安裝的 agent。') }
   }
 }
 
@@ -218,15 +218,15 @@ export function parseStartWorkResult(stdout: string): StartWorkResponse {
     return {
       problem: {
         code: 'work_start_failed',
-        message: 'Orca did not return a worktree result.',
-        next: 'Check the Orca worktree logs and try again.'
+        message: 'Orca 沒有回傳 worktree 的結果。',
+        next: '請查看 Orca 的 worktree 紀錄後再試一次。'
       }
     }
   }
   if (parsed.ok === false) {
     const error = parsed.error as Record<string, unknown> | undefined
     const message =
-      typeof error?.message === 'string' ? error.message : 'Could not create the worktree.'
+      typeof error?.message === 'string' ? error.message : '無法建立 worktree。'
     return {
       problem: {
         code: 'work_start_failed',
@@ -284,7 +284,7 @@ async function launchAgent(
     if (parsed?.ok === false) {
       const error = parsed.error as Record<string, unknown> | undefined
       const message =
-        typeof error?.message === 'string' ? error.message : 'Could not start the agent.'
+        typeof error?.message === 'string' ? error.message : '無法啟動 agent。'
       return {
         code: 'agent_launch_failed',
         message,
@@ -293,7 +293,7 @@ async function launchAgent(
     }
     return null
   } catch (error) {
-    const message = cliErrorText(error) || 'Could not start the agent.'
+    const message = cliErrorText(error) || '無法啟動 agent。'
     return {
       code: 'agent_launch_failed',
       message,
@@ -308,8 +308,8 @@ export async function startWork(options: StartWorkOptions): Promise<StartWorkRes
     return {
       problem: {
         code: 'invalid_workspace_name',
-        message: 'Enter a workspace name.',
-        next: 'Use letters, numbers, dashes or underscores.'
+        message: '請輸入工作區名稱。',
+        next: '請使用英文字母、數字、連字號或底線。'
       }
     }
   }
@@ -341,8 +341,8 @@ export async function startWork(options: StartWorkOptions): Promise<StartWorkRes
         ...withPrompt,
         agentProblem: {
           code: 'worktree_path_missing',
-          message: 'The worktree was created, but Orca did not report its path.',
-          next: 'Open the new workspace in Orca and launch the agent there.'
+          message: '已建立 worktree，但 Orca 沒有回報它的路徑。',
+          next: '請在 Orca 開啟新工作區，並在那裡啟動 agent。'
         }
       }
     }
@@ -350,7 +350,7 @@ export async function startWork(options: StartWorkOptions): Promise<StartWorkRes
     const agentProblem = await launchAgent(cli, options, worktreePath, prompt)
     return agentProblem ? { ...withPrompt, agentProblem } : withPrompt
   } catch (error) {
-    return { problem: cliProblem(error, 'Could not create the worktree.') }
+    return { problem: cliProblem(error, '無法建立 worktree。') }
   }
 }
 
@@ -501,7 +501,7 @@ export function parseWorktreePullRequests(
     const title =
       typeof pr.title === 'string' && pr.title.trim()
         ? pr.title.trim()
-        : `Pull request #${number}`
+        : `PR #${number}`
     requests.set(worktreeId, {
       number,
       title,
@@ -709,7 +709,7 @@ export async function listLinkedWorkspaces(
     return { workspaces: linked }
   } catch (error) {
     return {
-      problem: cliProblem(error, 'Could not read Orca workspaces.', 'workspaces_failed')
+      problem: cliProblem(error, '無法讀取 Orca 工作區。', 'workspaces_failed')
     }
   }
 }
@@ -764,8 +764,8 @@ export async function openWorktree(path: string): Promise<IssueActionResult> {
     return {
       problem: {
         code: 'invalid_action',
-        message: 'Choose a workspace to open.',
-        next: 'Refresh the issue and try again.'
+        message: '請選擇要開啟的工作區。',
+        next: '請重新整理 Issue 後再試一次。'
       }
     }
   }
@@ -781,7 +781,7 @@ export async function openWorktree(path: string): Promise<IssueActionResult> {
     return { ok: true }
   } catch (error) {
     return {
-      problem: cliProblem(error, 'Could not open the workspace.', 'workspace_open_failed')
+      problem: cliProblem(error, '無法開啟工作區。', 'workspace_open_failed')
     }
   }
 }

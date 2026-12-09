@@ -61,6 +61,7 @@ import {
 } from './protocol'
 import { DEFAULT_PROMPT_CLOSING, issuePrompt } from './prompt'
 
+const FILTER_LABEL: Record<string, string> = { open: '開啟中', closed: '已關閉', all: '全部' }
 const DEFAULT_LIMIT = 20
 const COMMENT_PAGE_SIZE = 20
 const MAX_VISIBLE = 300
@@ -258,7 +259,7 @@ async function loadRepoMeta(repo: RepoRef, refresh = false): Promise<void> {
       set(metaProblem, response.problem ?? null)
     } else {
       if (cached) set(repoMeta, cached.meta)
-      set(metaProblem, response.problem ?? { code: 'meta', message: 'Could not load labels and milestones.' })
+      set(metaProblem, response.problem ?? { code: 'meta', message: '無法載入標籤與里程碑。' })
     }
   } catch (error) {
     if (cached) set(repoMeta, cached.meta)
@@ -345,22 +346,22 @@ function requestProblem(error: unknown): IssuesProblem {
   const message =
     typeof value?.message === 'string' && value.message.trim()
       ? value.message.trim()
-      : 'The plugin worker did not answer.'
+      : '外掛背景程式沒有回應。'
   if (code === 'timeout') {
     return {
       code,
-      message: 'GitHub took too long to answer.',
-      next: 'Try again in a moment.'
+      message: 'GitHub 回應太久。',
+      next: '請稍後再試一次。'
     }
   }
   if (code === 'capability_denied' || code === 'not_permitted') {
     return {
       code,
-      message: 'The plugin is missing a permission it needs.',
-      next: 'Approve the plugin in Settings → Plugins, then refresh.'
+      message: '外掛缺少必要的權限。',
+      next: '請到「設定 → 外掛」核准這個外掛，然後重新整理。'
     }
   }
-  return { code, message, next: 'Try again, or check the plugin logs.' }
+  return { code, message, next: '請再試一次，或查看外掛紀錄。' }
 }
 
 function isPanelVisible(): boolean {
@@ -437,8 +438,8 @@ async function load(refresh = false): Promise<void> {
         problem,
         response.problem ?? {
           code: 'empty',
-          message: 'The worker did not return any issues.',
-          next: 'Try refreshing.'
+          message: '背景程式沒有回傳任何 Issue。',
+          next: '請試著重新整理。'
         }
       )
     }
@@ -507,8 +508,8 @@ async function loadDetail(
         detailProblem,
         response.problem ?? {
           code: 'empty',
-          message: 'The worker did not return this issue.',
-          next: 'Try again.'
+          message: '背景程式沒有回傳這個 Issue。',
+          next: '請再試一次。'
         }
       )
     }
@@ -756,7 +757,7 @@ async function loadAgents(force = false): Promise<void> {
     } else {
       set(
         agentsProblem,
-        response.problem ?? { code: 'agents', message: 'Could not load installed agents.' }
+        response.problem ?? { code: 'agents', message: '無法載入已安裝的 agent。' }
       )
     }
   } catch (error) {
@@ -785,8 +786,8 @@ function loadBranches(): void {
           branchesProblem,
           response.problem ?? {
             code: 'branches',
-            message: 'Could not load branches.',
-            next: 'Type the base branch instead.'
+            message: '無法載入分支。',
+            next: '請改為手動輸入基底分支。'
           }
         )
         return
@@ -877,8 +878,8 @@ function saveIssueEdit(): void {
   if (!title) {
     set(actionProblem, {
       code: 'invalid_issue',
-      message: 'Enter an issue title.',
-      next: 'The description can be empty.'
+      message: '請輸入 Issue 標題。',
+      next: '說明可以留空。'
     })
     return
   }
@@ -940,8 +941,8 @@ function startIssue(): void {
   if (!name) {
     set(startProblem, {
       code: 'invalid_workspace_name',
-      message: 'Enter a workspace name.',
-      next: 'Use letters, numbers, dashes or underscores.'
+      message: '請輸入工作區名稱。',
+      next: '請使用英文字母、數字、連字號或底線。'
     })
     return
   }
@@ -950,8 +951,8 @@ function startIssue(): void {
   if (!agent) {
     set(startProblem, {
       code: 'agent_required',
-      message: 'Choose an agent to start.',
-      next: 'Pick an installed agent in the Agent field.'
+      message: '請選擇要啟動的 agent。',
+      next: '請在 Agent 欄位選一個已安裝的 agent。'
     })
     return
   }
@@ -1273,17 +1274,17 @@ export function setup(ctx: PanelContext): void {
 function workspaceStateLabel(state: LinkedWorkspaceState): string {
   switch (state) {
     case 'working':
-      return 'Working'
+      return '進行中'
     case 'needs-input':
-      return 'Needs input'
+      return '需要輸入'
     case 'done':
-      return 'Done'
+      return '已完成'
     case 'active':
-      return 'Active'
+      return '使用中'
     case 'inactive':
-      return 'Idle'
+      return '閒置'
     default:
-      return 'Linked'
+      return '已連結'
   }
 }
 
@@ -1327,13 +1328,13 @@ function workspaceRank(workspace: LinkedWorkspace): number {
 function linkedAgentStateLabel(state: LinkedAgentState): string {
   switch (state) {
     case 'working':
-      return 'Working'
+      return '進行中'
     case 'blocked':
-      return 'Blocked'
+      return '受阻'
     case 'waiting':
-      return 'Waiting'
+      return '等待中'
     case 'done':
-      return 'Done'
+      return '已完成'
   }
 }
 
@@ -1354,9 +1355,9 @@ function linkedAgentSummary(agents: LinkedAgent[] | undefined): LinkedAgentSumma
   const label =
     agents.length === 1
       ? state === 'waiting'
-        ? 'Agent needs you'
-        : `Agent ${linkedAgentStateLabel(state).toLowerCase()}`
-      : `${agents.length} agents · ${state === 'waiting' ? 'needs you' : linkedAgentStateLabel(state).toLowerCase()}`
+        ? 'Agent 需要你'
+        : `Agent ${linkedAgentStateLabel(state)}`
+      : `${agents.length} 個 agent · ${state === 'waiting' ? '需要你' : linkedAgentStateLabel(state)}`
   const tooltip = agents
     .map((agent) => {
       const name = agent.kind ?? 'Agent'
@@ -1401,21 +1402,21 @@ type WorkspaceStatus = {
 }
 
 function linkedPullRequestTooltip(pullRequest: LinkedPullRequest): string {
-  return `PR #${pullRequest.number} merged · ${pullRequest.title}`
+  return `PR #${pullRequest.number} 已合併 · ${pullRequest.title}`
 }
 
 function mergedWorkspacesStatus(workspaces: LinkedWorkspace[]): WorkspaceStatus {
   return {
-    label: 'Merged',
+    label: '已合併',
     tone: 'success',
     tooltip:
       workspaces
         .map((workspace) =>
           workspace.pullRequest
             ? linkedPullRequestTooltip(workspace.pullRequest)
-            : `${workspace.name} · Merged`
+            : `${workspace.name} · 已合併`
         )
-        .join('\n') || 'Merged',
+        .join('\n') || '已合併',
     icon: 'check',
     merged: true
   }
@@ -1424,11 +1425,11 @@ function mergedWorkspacesStatus(workspaces: LinkedWorkspace[]): WorkspaceStatus 
 function workspaceStatus(workspace: LinkedWorkspace): WorkspaceStatus {
   if (workspace.merged) {
     return {
-      label: 'Merged',
+      label: '已合併',
       tone: 'success',
       tooltip: workspace.pullRequest
         ? linkedPullRequestTooltip(workspace.pullRequest)
-        : `${workspace.name} · Merged`,
+        : `${workspace.name} · 已合併`,
       icon: 'check',
       merged: true
     }
@@ -1468,15 +1469,15 @@ function IssueRow({
   const status = allMerged ? mergedWorkspacesStatus(workspaces) : primaryStatus
   const statusTone = status?.tone ?? 'neutral'
   const statusLabel = allMerged
-    ? 'Merged'
+    ? '已合併'
     : workspaces.length > 1
-      ? `${workspaces.length} workspaces`
+      ? `${workspaces.length} 個工作區`
       : status?.label ?? ''
   const statusTooltip = status
     ? workspaces.length > 1 && !allMerged
-      ? `${workspaces.length} workspaces\n${status.tooltip}`
+      ? `${workspaces.length} 個工作區\n${status.tooltip}`
       : status.tooltip
-    : 'Open workspace'
+    : '開啟工作區'
   const mergedPr = allMerged
     ? workspaces.find((workspace) => workspace.merged && workspace.pullRequest)
         ?.pullRequest ?? null
@@ -1485,8 +1486,8 @@ function IssueRow({
       : null
   const statusIcon = allMerged ? 'check' : status?.icon ?? 'branch'
   const statusLabelText = mergedPr
-    ? `Open merged pull request #${mergedPr.number} on GitHub`
-    : `Open workspace for issue #${issue.number}`
+    ? `在 GitHub 開啟已合併的 PR #${mergedPr.number}`
+    : `開啟 Issue #${issue.number} 的工作區`
   return (
     <Stack gap="sm">
       <Row gap="xs" align="center">
@@ -1502,13 +1503,13 @@ function IssueRow({
                 </Text>
                 <Row gap="xs" align="center" wrap>
                   <Text muted size="xs">
-                    #{issue.number} {issue.state === 'closed' ? 'closed' : 'opened'}{' '}
-                    <RelativeTime at={issue.state === 'closed' ? issue.updatedAt : issue.createdAt} /> by{' '}
-                    {issue.author ?? 'unknown'}
+                    #{issue.number} {issue.author ?? '未知'}{' '}
+                    {issue.state === 'closed' ? '關閉於' : '開啟於'}{' '}
+                    <RelativeTime at={issue.state === 'closed' ? issue.updatedAt : issue.createdAt} />
                   </Text>
                   {issue.comments > 0 && (
                     <Text muted size="xs">
-                      · {issue.comments} {issue.comments === 1 ? 'comment' : 'comments'}
+                      · {issue.comments} 則留言
                     </Text>
                   )}
                   {primary && <Badge tone={statusTone}>{statusLabel}</Badge>}
@@ -1532,8 +1533,8 @@ function IssueRow({
         )}
         <IconButton
           icon="open-external"
-          label={`Open issue #${issue.number} on GitHub`}
-          tooltip="Open on GitHub"
+          label={`在 GitHub 開啟 Issue #${issue.number}`}
+          tooltip="在 GitHub 開啟"
           size="xs"
           variant="ghost"
           onPress={() => openIssue(issue.url)}
@@ -1629,8 +1630,8 @@ function IssueListView() {
         current.repo.host === 'github.com' ? '' : ` · ${current.repo.host}`
       }`
     : busy
-      ? 'Detecting repository…'
-      : 'No repository detected'
+      ? '正在偵測儲存庫…'
+      : '未偵測到儲存庫'
 
   const repoIssuesUrl = current
     ? `https://${current.repo.host}/${current.repo.owner}/${current.repo.name}/issues`
@@ -1640,7 +1641,7 @@ function IssueListView() {
     <Stack gap="md">
       <Row justify="between" align="center">
         <Stack gap="xs">
-          <Heading level={3}>Issues</Heading>
+          <Heading level={3}>Issue 清單</Heading>
           <Row gap="xs" align="center">
             <Text muted size="xs">
               {repoLabel}
@@ -1648,8 +1649,8 @@ function IssueListView() {
             {repoIssuesUrl && (
               <IconButton
                 icon="open-external"
-                label="Open issues on GitHub"
-                tooltip="Open issues on GitHub"
+                label="在 GitHub 開啟 Issue 清單"
+                tooltip="在 GitHub 開啟 Issue 清單"
                 size="xs"
                 variant="ghost"
                 onPress={() => openIssue(repoIssuesUrl)}
@@ -1661,13 +1662,13 @@ function IssueListView() {
           <Badge tone="accent">{countLabel}</Badge>
           {busy ? (
             <Box width={24} height={24} align="center" justify="center" shrink={false}>
-              <Spinner label="Loading issues" labelHidden />
+              <Spinner label="正在載入 Issue" labelHidden />
             </Box>
           ) : (
             <IconButton
               icon="refresh"
-              label="Refresh issues"
-              tooltip="Refresh issues"
+              label="重新整理 Issue"
+              tooltip="重新整理 Issue"
               size="xs"
               onPress={() => void load(true)}
             />
@@ -1680,17 +1681,17 @@ function IssueListView() {
       <CreatedPromptCard />
       <NeedsInputBanner />
 
-      <Tabs label="Issue state" value={currentFilter} onChange={changeFilter}>
-        <Tab value="open" label="Open" />
-        <Tab value="closed" label="Closed" />
-        <Tab value="all" label="All" />
+      <Tabs label="Issue 狀態" value={currentFilter} onChange={changeFilter}>
+        <Tab value="open" label="開啟中" />
+        <Tab value="closed" label="已關閉" />
+        <Tab value="all" label="全部" />
       </Tabs>
 
       <Input
-        label="Search issues"
+        label="搜尋 Issue"
         labelHidden
         type="search"
-        placeholder={`Search ${currentFilter} issues`}
+        placeholder={`搜尋${FILTER_LABEL[currentFilter] ?? ''} Issue`}
         value={currentSearch}
         onChange={changeSearch}
         onSubmit={applySearch}
@@ -1699,15 +1700,15 @@ function IssueListView() {
       <Row gap="xs" align="center">
         <Box grow>
           <Select
-            label="Sort"
+            label="排序"
             labelHidden
             value={currentSort}
             disabled={busy}
             options={[
-              { value: 'newest', label: 'Newest' },
-              { value: 'oldest', label: 'Oldest' },
-              { value: 'updated', label: 'Recently updated' },
-              { value: 'comments', label: 'Most commented' }
+              { value: 'newest', label: '最新' },
+              { value: 'oldest', label: '最舊' },
+              { value: 'updated', label: '最近更新' },
+              { value: 'comments', label: '留言最多' }
             ]}
             onChange={changeSort}
           />
@@ -1722,7 +1723,7 @@ function IssueListView() {
             if (next && current) void loadRepoMeta(current.repo)
           }}
         >
-          Filters{activeFilterCount ? ` (${activeFilterCount})` : ''}
+          篩選{activeFilterCount ? ` (${activeFilterCount})` : ''}
         </Button>
       </Row>
 
@@ -1730,19 +1731,19 @@ function IssueListView() {
         <Box border radius="md" padding="sm" background="card">
           <Stack gap="sm">
             <Select
-              label="Workspace"
+              label="工作區"
               value={currentWorkspaceFilter || 'all'}
               options={[
-                { value: 'all', label: 'Any workspace' },
-                { value: 'has', label: 'Has workspace' },
-                { value: 'working', label: 'Working' },
-                { value: 'needs-input', label: 'Needs input' },
-                { value: 'merged', label: 'Merged' }
+                { value: 'all', label: '任何工作區' },
+                { value: 'has', label: '已有工作區' },
+                { value: 'working', label: '進行中' },
+                { value: 'needs-input', label: '需要輸入' },
+                { value: 'merged', label: '已合併' }
               ]}
               onChange={(value) => set(workspaceFilter, value === 'all' ? '' : value)}
             />
             <Checkbox
-              label="Assigned to me"
+              label="指派給我"
               checked={currentAssignedToMe}
               onChange={(checked) => {
                 set(assignedToMe, checked)
@@ -1751,7 +1752,7 @@ function IssueListView() {
               }}
             />
             <Checkbox
-              label="Created by me"
+              label="我建立的"
               checked={currentCreatedByMe}
               onChange={(checked) => {
                 set(createdByMe, checked)
@@ -1759,10 +1760,10 @@ function IssueListView() {
               }}
             />
             {currentMetaLoading ? (
-              <Spinner label="Loading filters" />
+              <Spinner label="正在載入篩選條件" />
             ) : currentMetaProblem ? (
               <Stack gap="sm">
-                <Callout tone="warning" title="Couldn't load filters">
+                <Callout tone="warning" title="無法載入篩選條件">
                   <Text size="xs">{currentMetaProblem.message}</Text>
                 </Callout>
                 <Button
@@ -1772,16 +1773,16 @@ function IssueListView() {
                     if (current) void loadRepoMeta(current.repo, true)
                   }}
                 >
-                  Retry
+                  重試
                 </Button>
               </Stack>
             ) : currentMeta ? (
               <>
                 <Select
-                  label="Label"
+                  label="標籤"
                   value={currentLabel || 'any'}
                   options={[
-                    { value: 'any', label: 'Any label' },
+                    { value: 'any', label: '任何標籤' },
                     ...currentMeta.labels.map((label) => ({
                       value: label.name,
                       label: label.name
@@ -1793,10 +1794,10 @@ function IssueListView() {
                   }}
                 />
                 <Select
-                  label="Assignee"
+                  label="指派對象"
                   value={currentAssignee || 'any'}
                   options={[
-                    { value: 'any', label: 'Anyone' },
+                    { value: 'any', label: '任何人' },
                     ...currentMeta.assignees.map((assignee) => ({
                       value: assignee,
                       label: `@${assignee}`
@@ -1810,10 +1811,10 @@ function IssueListView() {
                   }}
                 />
                 <Select
-                  label="Milestone"
+                  label="里程碑"
                   value={currentMilestone || 'any'}
                   options={[
-                    { value: 'any', label: 'Any milestone' },
+                    { value: 'any', label: '任何里程碑' },
                     ...currentMeta.milestones.map((milestone) => ({
                       value: milestone.title,
                       label: milestone.title
@@ -1827,20 +1828,20 @@ function IssueListView() {
               </>
             ) : null}
             <Button variant="ghost" size="xs" onPress={clearFilters}>
-              Clear filters
+              清除篩選
             </Button>
           </Stack>
         </Box>
       )}
 
       {currentProblem && current && (
-        <Callout tone="warning" title="Showing cached issues">
+        <Callout tone="warning" title="目前顯示的是快取的 Issue">
           <Text size="xs">{currentProblem.message}</Text>
         </Callout>
       )}
 
       {currentProblem && !current && (
-        <EmptyState icon="warning" title="Couldn't load issues" description={currentProblem.message}>
+        <EmptyState icon="warning" title="無法載入 Issue" description={currentProblem.message}>
           <Stack gap="sm">
             {currentProblem.next && (
               <Text muted size="xs">
@@ -1848,24 +1849,24 @@ function IssueListView() {
               </Text>
             )}
             <Button variant="outline" size="xs" disabled={busy} onPress={() => void load(true)}>
-              Try again
+              再試一次
             </Button>
           </Stack>
         </EmptyState>
       )}
 
-      {!currentProblem && busy && !current && <Spinner label="Loading issues" />}
+      {!currentProblem && busy && !current && <Spinner label="正在載入 Issue" />}
 
       {!currentProblem && current && current.issues.length === 0 && !busy && (
         <EmptyState
           icon={hasAnyFilter ? 'search' : 'check'}
-          title={hasAnyFilter ? 'No matching issues' : currentFilter === 'open' ? 'No open issues' : 'No issues'}
+          title={hasAnyFilter ? '沒有符合的 Issue' : currentFilter === 'open' ? '沒有開啟中的 Issue' : '沒有 Issue'}
           description={
             hasAnyFilter
-              ? 'Try changing the search or filters.'
+              ? '請試著更改搜尋或篩選條件。'
               : currentFilter === 'open'
-                ? 'This GitHub repository has no open issues.'
-                : 'Nothing matched this filter.'
+                ? '這個 GitHub 儲存庫沒有開啟中的 Issue。'
+                : '沒有符合這個篩選條件的項目。'
           }
         >
           <Button
@@ -1874,7 +1875,7 @@ function IssueListView() {
             disabled={busy}
             onPress={hasAnyFilter ? clearAllQuery : () => void load(true)}
           >
-            {hasAnyFilter ? 'Clear search and filters' : 'Refresh'}
+            {hasAnyFilter ? '清除搜尋與篩選' : '重新整理'}
           </Button>
         </EmptyState>
       )}
@@ -1886,8 +1887,8 @@ function IssueListView() {
         !busy && (
           <EmptyState
             icon="filter"
-            title="No issues match this workspace filter"
-            description="Choose another workspace filter or clear it."
+            title="沒有符合此工作區篩選的 Issue"
+            description="請換一個工作區篩選條件，或清除篩選。"
           >
             <Button
               variant="outline"
@@ -1895,7 +1896,7 @@ function IssueListView() {
               disabled={busy}
               onPress={() => set(workspaceFilter, '')}
             >
-              Clear workspace filter
+              清除工作區篩選
             </Button>
           </EmptyState>
         )}
@@ -1916,15 +1917,15 @@ function IssueListView() {
       {current && visibleIssues.length > 0 && (
         <Row justify="between" align="center">
           <Text muted size="xs">
-            Updated <RelativeTime at={current.fetchedAt} />
+            更新於 <RelativeTime at={current.fetchedAt} />
           </Text>
           {hasMore && currentLimit < MAX_VISIBLE ? (
             <Button variant="ghost" size="xs" disabled={busy} onPress={loadMore}>
-              Load more
+              載入更多
             </Button>
           ) : (
             <Text muted size="xs">
-              {hasMore ? `Showing first ${MAX_VISIBLE}` : 'End of list'}
+              {hasMore ? `僅顯示前 ${MAX_VISIBLE} 筆` : '已到清單底部'}
             </Text>
           )}
         </Row>
@@ -1984,19 +1985,27 @@ function eventTone(event: IssueEvent): 'neutral' | 'accent' | 'success' | 'warni
   return 'accent'
 }
 
+function stateReasonLabel(reason: string): string {
+  const value = reason.replace(/_/g, ' ')
+  if (value === 'completed') return '已完成'
+  if (value === 'not planned') return '不予處理'
+  if (value === 'duplicate') return '重複'
+  return value
+}
+
 function eventAction(event: IssueEvent) {
   switch (event.event) {
     case 'labeled':
       return (
         <>
-          <Text size="xs">added</Text>
+          <Text size="xs">新增了標籤</Text>
           {event.label && <Badge tone={event.label.tone}>{event.label.name}</Badge>}
         </>
       )
     case 'unlabeled':
       return (
         <>
-          <Text size="xs">removed</Text>
+          <Text size="xs">移除了標籤</Text>
           {event.label && <Badge tone={event.label.tone}>{event.label.name}</Badge>}
         </>
       )
@@ -2004,54 +2013,54 @@ function eventAction(event: IssueEvent) {
       return (
         <Text size="xs">
           {event.actor && event.assignee === event.actor
-            ? 'self-assigned'
-            : `assigned ${event.assignee ? `@${event.assignee}` : ''}`}
+            ? '指派給自己'
+            : `指派了 ${event.assignee ? `@${event.assignee}` : ''}`}
         </Text>
       )
     case 'unassigned':
       return (
         <Text size="xs">
           {event.actor && event.assignee === event.actor
-            ? 'removed their assignment'
-            : `unassigned ${event.assignee ? `@${event.assignee}` : ''}`}
+            ? '取消了自己的指派'
+            : `取消指派 ${event.assignee ? `@${event.assignee}` : ''}`}
         </Text>
       )
     case 'milestoned':
       return (
         <Text size="xs">
-          added this to the{' '}
-          <Text size="xs" weight="medium">{event.milestone ?? 'unknown'}</Text> milestone
+          將此 Issue 加入里程碑{' '}
+          <Text size="xs" weight="medium">{event.milestone ?? '未知'}</Text>
         </Text>
       )
     case 'demilestoned':
       return (
         <Text size="xs">
-          removed this from the{' '}
-          <Text size="xs" weight="medium">{event.milestone ?? 'unknown'}</Text> milestone
+          將此 Issue 從里程碑{' '}
+          <Text size="xs" weight="medium">{event.milestone ?? '未知'}</Text> 移除
         </Text>
       )
     case 'closed':
       return (
         <Text size="xs">
-          closed this
-          {event.stateReason ? ` as ${event.stateReason.replace(/_/g, ' ')}` : ''}
+          關閉了此 Issue
+          {event.stateReason ? `（${stateReasonLabel(event.stateReason)}）` : ''}
         </Text>
       )
     case 'reopened':
-      return <Text size="xs">reopened this</Text>
+      return <Text size="xs">重新開啟了此 Issue</Text>
     case 'referenced':
     case 'cross-referenced':
       return event.referenceUrl ? (
-        <Link onPress={() => openIssue(event.referenceUrl!)}>referenced this</Link>
+        <Link onPress={() => openIssue(event.referenceUrl!)}>引用了此 Issue</Link>
       ) : (
-        <Text size="xs">referenced this</Text>
+        <Text size="xs">引用了此 Issue</Text>
       )
     case 'renamed':
-      return <Text size="xs">renamed this issue</Text>
+      return <Text size="xs">重新命名了此 Issue</Text>
     case 'locked':
-      return <Text size="xs">locked this</Text>
+      return <Text size="xs">鎖定了此 Issue</Text>
     case 'unlocked':
-      return <Text size="xs">unlocked this</Text>
+      return <Text size="xs">解除鎖定了此 Issue</Text>
     default:
       return <Text size="xs">{event.event.replace(/_/g, ' ')}</Text>
   }
@@ -2076,7 +2085,7 @@ function EventRow({ event }: { event: IssueEvent }) {
       <Stack gap="xs">
         <Row gap="xs" align="center" wrap>
           <Text size="xs" weight="medium">
-            {event.actor ?? 'someone'}
+            {event.actor ?? '某人'}
           </Text>
           {eventAction(event)}
           <Text muted size="xs">
@@ -2092,7 +2101,7 @@ function BrowserProblem() {
   const current = read(browserProblem)
   if (!current) return null
   return (
-    <Callout tone="warning" title="Couldn't open Orca browser">
+    <Callout tone="warning" title="無法開啟 Orca 瀏覽器">
       <Stack gap="xs">
         <Text size="xs">{current.message}</Text>
         {current.next && (
@@ -2109,7 +2118,7 @@ function WorkspaceProblem() {
   const current = read(workspaceProblem)
   if (!current) return null
   return (
-    <Callout tone="warning" title="Couldn't open workspace">
+    <Callout tone="warning" title="無法開啟工作區">
       <Stack gap="xs">
         <Text size="xs">{current.message}</Text>
         {current.next && (
@@ -2129,7 +2138,7 @@ function LinkedWorkspaceCard({ workspaces }: { workspaces: LinkedWorkspace[] }) 
       <Stack gap="sm">
         <Row justify="between" align="center">
           <Text size="xs" weight="semibold">
-            Orca workspace{workspaces.length === 1 ? '' : 's'}
+            Orca 工作區
           </Text>
           {workspaces.length > 1 && (
             <Text muted size="xs">
@@ -2181,10 +2190,8 @@ function LinkedWorkspaceCard({ workspaces }: { workspaces: LinkedWorkspace[] }) 
                         <Text muted size="xs">
                           ·{' '}
                           {workspace.changedFiles === 0
-                            ? 'No changes'
-                            : `${workspace.changedFiles} ${
-                                workspace.changedFiles === 1 ? 'change' : 'changes'
-                              }`}
+                            ? '沒有變更'
+                            : `${workspace.changedFiles} 項變更`}
                         </Text>
                       )}
                     </Row>
@@ -2192,14 +2199,14 @@ function LinkedWorkspaceCard({ workspaces }: { workspaces: LinkedWorkspace[] }) 
                 </Box>
                 <Row gap="xs" align="center">
                   {current ? (
-                    <Badge tone="neutral">Current</Badge>
+                    <Badge tone="neutral">目前</Badge>
                   ) : (
                     <Button
                       variant="outline"
                       size="xs"
                       onPress={() => openWorkspace(workspace)}
                     >
-                      Open
+                      開啟
                     </Button>
                   )}
                 </Row>
@@ -2227,20 +2234,20 @@ function NeedsInputBanner() {
       tone="warning"
       title={
         waiting.length === 1
-          ? '1 agent needs input'
-          : `${waiting.length} agents need input`
+          ? '1 個 agent 需要你的輸入'
+          : `${waiting.length} 個 agent 需要你的輸入`
       }
     >
       <Row justify="between" align="center" gap="sm">
         <Text size="xs">
-          {first.name} is waiting for you
-          {waiting.length > 1 ? ` · ${waiting.length - 1} more` : ''}.
+          {first.name} 正在等你
+          {waiting.length > 1 ? ` · 另有 ${waiting.length - 1} 個` : ''}。
         </Text>
         {isCurrentWorkspace(first) ? (
-          <Badge tone="neutral">Current</Badge>
+          <Badge tone="neutral">目前</Badge>
         ) : (
           <Button variant="outline" size="xs" onPress={() => openWorkspace(first)}>
-            Open
+            開啟
           </Button>
         )}
       </Row>
@@ -2249,7 +2256,7 @@ function NeedsInputBanner() {
 }
 
 function pullRequestStateLabel(state: LinkedPullRequest['state']): string {
-  return state === 'merged' ? 'Merged' : state === 'closed' ? 'Closed' : 'Open'
+  return state === 'merged' ? '已合併' : state === 'closed' ? '已關閉' : '開啟中'
 }
 
 function pullRequestStateTone(
@@ -2286,24 +2293,24 @@ function EditIssueForm({
       <Stack gap="sm">
         <Row justify="between" align="center">
           <Text weight="semibold" size="xs">
-            Edit issue
+            編輯 Issue
           </Text>
-          {busy && <Spinner label="Saving issue" labelHidden />}
+          {busy && <Spinner label="正在儲存 Issue" labelHidden />}
         </Row>
         <Input
-          label="Title"
+          label="標題"
           value={title}
           maxLength={256}
           disabled={busy}
           onChange={onTitle}
         />
         <Tabs
-          label="Issue body mode"
+          label="Issue 內文模式"
           value={preview ? 'preview' : 'write'}
           onChange={(value) => onPreview(value === 'preview')}
         >
-          <Tab value="write" label="Write" />
-          <Tab value="preview" label="Preview" />
+          <Tab value="write" label="編寫" />
+          <Tab value="preview" label="預覽" />
         </Tabs>
         {preview ? (
           <Box border radius="md" padding="sm" background="card">
@@ -2311,13 +2318,13 @@ function EditIssueForm({
               <Markdown content={body} />
             ) : (
               <Text muted size="xs">
-                No description.
+                沒有說明。
               </Text>
             )}
           </Box>
         ) : (
           <Textarea
-            label="Description"
+            label="說明"
             rows={10}
             value={body}
             disabled={busy}
@@ -2325,7 +2332,7 @@ function EditIssueForm({
           />
         )}
         {problem && (
-          <Callout tone="danger" title="Couldn't save issue">
+          <Callout tone="danger" title="無法儲存 Issue">
             <Stack gap="xs">
               <Text size="xs">{problem.message}</Text>
               {problem.next && (
@@ -2338,10 +2345,10 @@ function EditIssueForm({
         )}
         <Row justify="end">
           <Button variant="ghost" size="xs" disabled={busy} onPress={onCancel}>
-            Cancel
+            取消
           </Button>
           <Button size="xs" disabled={busy || !title.trim()} onPress={onSave}>
-            Save
+            儲存
           </Button>
         </Row>
       </Stack>
@@ -2359,7 +2366,7 @@ function LinkedPullRequestsCard({
     <Box border radius="md" padding="sm" background="card">
       <Stack gap="sm">
         <Text size="xs" weight="semibold">
-          Pull requests
+          PR
         </Text>
         {pullRequests.map((pullRequest) => (
           <Row key={pullRequest.url} justify="between" align="start" gap="sm">
@@ -2376,8 +2383,8 @@ function LinkedPullRequestsCard({
             <Box shrink={false}>
               <IconButton
                 icon="open-external"
-                label={`Open pull request #${pullRequest.number} on GitHub`}
-                tooltip="Open on GitHub"
+                label={`在 GitHub 開啟 PR #${pullRequest.number}`}
+                tooltip="在 GitHub 開啟"
                 size="xs"
                 variant="ghost"
                 onPress={() => openIssue(pullRequest.url)}
@@ -2404,19 +2411,19 @@ function CreatedPromptCard() {
         <Row justify="between" align="center" gap="sm">
           <Stack gap="xs">
             <Text size="xs" weight="semibold">
-              {`Agent prompt · #${current.issueNumber}`}
+              {`Agent 提示詞 · #${current.issueNumber}`}
             </Text>
             <Text muted size="xs">
-              {current.name} opened with its terminal. Copy this prompt into an agent there;
-              nothing is sent automatically.
+              {current.name} 已連同終端機開啟。請把這段提示詞複製到那裡的 agent；
+              不會自動送出。
             </Text>
           </Stack>
           <Button variant="ghost" size="xs" onPress={() => set(createdPrompt, null)}>
-            Dismiss
+            關閉
           </Button>
         </Row>
         {current.agentProblem && (
-          <Callout tone="warning" title="Worktree created, but the agent didn't start">
+          <Callout tone="warning" title="已建立 worktree，但 agent 沒有啟動">
             <Stack gap="xs">
               <Text size="xs">{current.agentProblem.message}</Text>
               {current.agentProblem.next && (
@@ -2428,7 +2435,7 @@ function CreatedPromptCard() {
           </Callout>
         )}
         <Textarea
-          label="Agent prompt"
+          label="Agent 提示詞"
           rows={8}
           value={current.prompt}
           onChange={(value) => set(createdPrompt, { ...current, prompt: value })}
@@ -2441,7 +2448,7 @@ function CreatedPromptCard() {
               disabled={!current.path}
               onPress={() => openWorkspacePath(current.path)}
             >
-              Retry opening workspace
+              重試開啟工作區
             </Button>
           </Row>
         )}
@@ -2469,12 +2476,12 @@ function CommentEditor({
   return (
     <Stack gap="sm">
       <Tabs
-        label="Comment mode"
+        label="留言模式"
         value={preview ? 'preview' : 'write'}
         onChange={(value) => set(commentPreview, value === 'preview')}
       >
-        <Tab value="write" label="Write" />
-        <Tab value="preview" label="Preview" />
+        <Tab value="write" label="編寫" />
+        <Tab value="preview" label="預覽" />
       </Tabs>
       {preview ? (
         <Box border radius="md" padding="sm" background="card">
@@ -2482,7 +2489,7 @@ function CommentEditor({
             <Markdown content={body} />
           ) : (
             <Text muted size="xs">
-              Nothing to preview yet.
+              還沒有可預覽的內容。
             </Text>
           )}
         </Box>
@@ -2500,7 +2507,7 @@ function CommentEditor({
       )}
       <Row justify="end">
         <Button size="xs" disabled={disabled || !body.trim()} onPress={onSubmit}>
-          Comment
+          留言
         </Button>
       </Row>
     </Stack>
@@ -2521,15 +2528,15 @@ function EditCommentEditor({
   return (
     <Stack gap="sm">
       <Text weight="semibold" size="xs">
-        Edit comment
+        編輯留言
       </Text>
       <Tabs
-        label="Comment edit mode"
+        label="留言編輯模式"
         value={preview ? 'preview' : 'write'}
         onChange={(value) => set(editingCommentPreview, value === 'preview')}
       >
-        <Tab value="write" label="Write" />
-        <Tab value="preview" label="Preview" />
+        <Tab value="write" label="編寫" />
+        <Tab value="preview" label="預覽" />
       </Tabs>
       {preview ? (
         <Box border radius="md" padding="sm" background="card">
@@ -2537,13 +2544,13 @@ function EditCommentEditor({
             <Markdown content={body} />
           ) : (
             <Text muted size="xs">
-              Nothing to preview yet.
+              還沒有可預覽的內容。
             </Text>
           )}
         </Box>
       ) : (
         <Textarea
-          label="Edit comment"
+          label="編輯留言"
           rows={6}
           value={body}
           disabled={disabled}
@@ -2553,10 +2560,10 @@ function EditCommentEditor({
       )}
       <Row justify="end">
         <Button variant="ghost" size="xs" disabled={disabled} onPress={onCancel}>
-          Cancel
+          取消
         </Button>
         <Button size="xs" disabled={disabled || !body.trim()} onPress={onSave}>
-          Save
+          儲存
         </Button>
       </Row>
     </Stack>
@@ -2639,10 +2646,10 @@ function IssueDetailView({ issue: selectedIssue }: { issue: GitHubIssue }) {
     label: agent.name
   }))
   const baseBranchOptions = [
-    { value: '__default__', label: 'Repo default' },
+    { value: '__default__', label: '儲存庫預設' },
     ...(currentBaseBranches ?? []).map((branch) => ({
       value: branch,
-      label: branch === currentBaseBranch ? `${branch} (current)` : branch
+      label: branch === currentBaseBranch ? `${branch}（目前）` : branch
     }))
   ]
   const startAgentValue = startAgentOptions.some(
@@ -2690,7 +2697,7 @@ function IssueDetailView({ issue: selectedIssue }: { issue: GitHubIssue }) {
       .split(/\r?\n/)
       .map((line) => `> ${line}`)
       .join('\n')
-    const header = `> @${comment.author ?? 'unknown'} commented:`
+    const header = `> @${comment.author ?? '未知'} 留言：`
     set(commentBody, `${header}\n>\n${quoted || '> '}\n\n`)
     set(commentPreview, false)
     set(replyingTo, comment)
@@ -2728,8 +2735,8 @@ function IssueDetailView({ issue: selectedIssue }: { issue: GitHubIssue }) {
     if (!body) {
       set(actionProblem, {
         code: 'invalid_action',
-        message: 'Write a comment first.',
-        next: 'Comments cannot be empty.'
+        message: '請先寫下留言。',
+        next: '留言不能是空的。'
       })
       return
     }
@@ -2810,7 +2817,7 @@ function IssueDetailView({ issue: selectedIssue }: { issue: GitHubIssue }) {
               <Row gap="xs" align="center">
                 <Avatar name={comment.author} />
                 <Text size="xs" weight="medium">
-                  {comment.author ?? 'unknown'}
+                  {comment.author ?? '未知'}
                 </Text>
                 <Text muted size="xs">
                   <RelativeTime at={comment.createdAt} />
@@ -2829,12 +2836,12 @@ function IssueDetailView({ issue: selectedIssue }: { issue: GitHubIssue }) {
                       }
                       tooltip={
                         comment.truncated
-                          ? 'Comments over 8,000 characters can only be edited on GitHub.'
+                          ? '超過 8,000 字元的留言只能在 GitHub 上編輯。'
                           : undefined
                       }
                       onPress={() => startEditingComment(comment)}
                     >
-                      Edit
+                      編輯
                     </Button>
                     <Button
                       variant="ghost"
@@ -2843,7 +2850,7 @@ function IssueDetailView({ issue: selectedIssue }: { issue: GitHubIssue }) {
                       disabled={commentActionsDisabled}
                       onPress={() => requestDeleteComment(comment)}
                     >
-                      Delete
+                      刪除
                     </Button>
                   </>
                 )}
@@ -2853,7 +2860,7 @@ function IssueDetailView({ issue: selectedIssue }: { issue: GitHubIssue }) {
                   disabled={controlsDisabled || currentEditingComment?.id === comment.id}
                   onPress={() => quoteComment(comment)}
                 >
-                  Reply
+                  回覆
                 </Button>
               </Row>
             </Row>
@@ -2866,11 +2873,11 @@ function IssueDetailView({ issue: selectedIssue }: { issue: GitHubIssue }) {
               />
             ) : (
               <>
-                <Markdown content={comment.body || '_No content._'} />
+                <Markdown content={comment.body || '_沒有內容。_'} />
                 {currentDeletingComment?.id === comment.id && (
-                  <Callout tone="danger" title="Delete this comment?">
+                  <Callout tone="danger" title="要刪除這則留言嗎？">
                     <Stack gap="sm">
-                      <Text size="xs">This cannot be undone.</Text>
+                      <Text size="xs">此動作無法復原。</Text>
                       <Row justify="end">
                         <Button
                           variant="ghost"
@@ -2878,7 +2885,7 @@ function IssueDetailView({ issue: selectedIssue }: { issue: GitHubIssue }) {
                           disabled={controlsDisabled}
                           onPress={cancelDeleteComment}
                         >
-                          Cancel
+                          取消
                         </Button>
                         <Button
                           variant="solid"
@@ -2887,7 +2894,7 @@ function IssueDetailView({ issue: selectedIssue }: { issue: GitHubIssue }) {
                           disabled={controlsDisabled}
                           onPress={deleteCommentNow}
                         >
-                          Delete comment
+                          刪除留言
                         </Button>
                       </Row>
                     </Stack>
@@ -2900,7 +2907,7 @@ function IssueDetailView({ issue: selectedIssue }: { issue: GitHubIssue }) {
                 <Separator />
                 <Row justify="between" align="center">
                   <Text muted size="xs">
-                    Replying to {comment.author ?? 'unknown'}
+                    回覆 {comment.author ?? '未知'}
                   </Text>
                   <Button
                     variant="ghost"
@@ -2908,13 +2915,13 @@ function IssueDetailView({ issue: selectedIssue }: { issue: GitHubIssue }) {
                     disabled={controlsDisabled}
                     onPress={clearReply}
                   >
-                    Cancel
+                    取消
                   </Button>
                 </Row>
                 <CommentEditor
                   disabled={controlsDisabled}
-                  label="Reply"
-                  placeholder="Write a reply"
+                  label="回覆"
+                  placeholder="寫下回覆"
                   rows={6}
                   onSubmit={submitComment}
                 />
@@ -3030,7 +3037,7 @@ function IssueDetailView({ issue: selectedIssue }: { issue: GitHubIssue }) {
   return (
     <Stack gap="md">
       <Row justify="between" align="center">
-        <Link onPress={clearDetail}>← Back</Link>
+        <Link onPress={clearDetail}>← 返回</Link>
         <Row gap="xs" align="center">
           {!currentStartOpen && (
             <Button
@@ -3039,14 +3046,14 @@ function IssueDetailView({ issue: selectedIssue }: { issue: GitHubIssue }) {
               disabled={!currentDetail || currentStartBusy}
               onPress={openStartWork}
             >
-              Start Agent
+              啟動 Agent
             </Button>
           )}
           {!currentEditOpen && (
             <IconButton
               icon="edit"
-              label="Edit issue title and body"
-              tooltip="Edit issue"
+              label="編輯 Issue 標題與內文"
+              tooltip="編輯 Issue"
               variant="ghost"
               size="xs"
               disabled={!currentDetail || updating}
@@ -3055,13 +3062,13 @@ function IssueDetailView({ issue: selectedIssue }: { issue: GitHubIssue }) {
           )}
           {busy ? (
             <Box width={24} height={24} align="center" justify="center" shrink={false}>
-              <Spinner label="Loading issue" labelHidden />
+              <Spinner label="正在載入 Issue" labelHidden />
             </Box>
           ) : (
             <IconButton
               icon="refresh"
-              label="Refresh issue"
-              tooltip="Refresh issue"
+              label="重新整理 Issue"
+              tooltip="重新整理 Issue"
               size="xs"
               onPress={refreshDetail}
             />
@@ -3080,18 +3087,18 @@ function IssueDetailView({ issue: selectedIssue }: { issue: GitHubIssue }) {
             <Heading level={2}>{issue.title}</Heading>
             <Row gap="xs" align="center" wrap>
               <Badge tone={issue.state === 'closed' ? 'neutral' : 'success'}>
-                {issue.state === 'closed' ? 'Closed' : 'Open'}
+                {issue.state === 'closed' ? '已關閉' : '開啟中'}
               </Badge>
               <Text muted size="xs">
                 #{issue.number}
               </Text>
               <Text muted size="xs">
-                · {issue.author ?? 'unknown'} opened <RelativeTime at={issue.createdAt} />
+                · {issue.author ?? '未知'} 開啟於 <RelativeTime at={issue.createdAt} />
               </Text>
               <IconButton
                 icon="open-external"
-                label="Open issue on GitHub"
-                tooltip="Open on GitHub"
+                label="在 GitHub 開啟 Issue"
+                tooltip="在 GitHub 開啟"
                 variant="outline"
                 size="xs"
                 onPress={() => openIssue(issue.url)}
@@ -3117,10 +3124,10 @@ function IssueDetailView({ issue: selectedIssue }: { issue: GitHubIssue }) {
           variant="outline"
           size="xs"
           disabled={!currentDetail}
-          tooltip={currentTriageOpen ? 'Hide triage actions' : 'Show triage actions'}
+          tooltip={currentTriageOpen ? '收起分流操作' : '展開分流操作'}
           onPress={() => set(triageOpen, !currentTriageOpen)}
         >
-          Triage {currentTriageOpen ? '▴' : '▾'}
+          分流 {currentTriageOpen ? '▴' : '▾'}
         </Button>
       </Row>
 
@@ -3150,23 +3157,23 @@ function IssueDetailView({ issue: selectedIssue }: { issue: GitHubIssue }) {
           <Stack gap="sm">
             <Row justify="between" align="center">
               <Text weight="semibold" size="xs">
-                Start Agent
+                啟動 Agent
               </Text>
-              {currentStartBusy && <Spinner label="Starting agent" labelHidden />}
+              {currentStartBusy && <Spinner label="正在啟動 agent" labelHidden />}
             </Row>
             <Text muted size="xs">
-              Creates an Orca worktree linked to issue #{issue.number} and starts the selected agent
-              with the prompt. The new workspace opens automatically.
+              建立與 Issue #{issue.number} 連結的 Orca worktree，並用提示詞啟動所選的 agent。
+              新工作區會自動開啟。
             </Text>
             <Input
-              label="Workspace name"
+              label="工作區名稱"
               value={currentStartName}
               disabled={currentStartBusy}
               onChange={(value) => set(startName, value)}
             />
             {currentBaseBranches !== null ? (
               <Select
-                label="Base branch"
+                label="基底分支"
                 value={currentStartBase === '' ? '__default__' : currentStartBase}
                 disabled={currentStartBusy}
                 options={baseBranchOptions}
@@ -3174,14 +3181,14 @@ function IssueDetailView({ issue: selectedIssue }: { issue: GitHubIssue }) {
               />
             ) : (
               <Input
-                label="Base branch"
-                placeholder="Repo default"
+                label="基底分支"
+                placeholder="儲存庫預設"
                 value={currentStartBase}
                 disabled={currentStartBusy}
                 onChange={(value) => set(startBase, value)}
               />
             )}
-            {currentBranchesLoading && <Spinner label="Loading branches" />}
+            {currentBranchesLoading && <Spinner label="正在載入分支" />}
             {currentBranchesProblem && (
               <Text muted size="xs">
                 {currentBranchesProblem.message}
@@ -3193,12 +3200,12 @@ function IssueDetailView({ issue: selectedIssue }: { issue: GitHubIssue }) {
               currentBaseBranches.length === 0 &&
               !currentBranchesProblem && (
                 <Text muted size="xs">
-                  No local branches found. This repository may have no commits yet.
+                  找不到本機分支。這個儲存庫可能還沒有任何提交。
                 </Text>
               )}
-            {currentAgentsLoading && <Spinner label="Loading agents" />}
+            {currentAgentsLoading && <Spinner label="正在載入 agent" />}
             {currentAgentsProblem && (
-              <Callout tone="warning" title="Couldn't load installed agents">
+              <Callout tone="warning" title="無法載入已安裝的 agent">
                 <Stack gap="sm">
                   <Text size="xs">{currentAgentsProblem.message}</Text>
                   <Button
@@ -3207,7 +3214,7 @@ function IssueDetailView({ issue: selectedIssue }: { issue: GitHubIssue }) {
                     disabled={currentStartBusy}
                     onPress={() => void loadAgents(true)}
                   >
-                    Retry
+                    重試
                   </Button>
                 </Stack>
               </Callout>
@@ -3216,14 +3223,14 @@ function IssueDetailView({ issue: selectedIssue }: { issue: GitHubIssue }) {
               !currentAgentsProblem &&
               currentAgents &&
               currentAgents.length === 0 && (
-                <Callout tone="warning" title="No agents installed">
-                  Install an agent in Orca to start work.
+                <Callout tone="warning" title="沒有安裝任何 agent">
+                  請先在 Orca 安裝 agent 再開始工作。
                 </Callout>
               )}
             {currentAgents && currentAgents.length > 0 && (
               <Select
                 label="Agent"
-                placeholder="Choose an agent"
+                placeholder="選擇 agent"
                 value={startAgentValue}
                 disabled={currentStartBusy}
                 options={startAgentOptions}
@@ -3233,38 +3240,38 @@ function IssueDetailView({ issue: selectedIssue }: { issue: GitHubIssue }) {
             {currentStartPromptOpen && (
               <Stack gap="xs">
                 <Tabs
-                  label="Prompt mode"
+                  label="提示詞模式"
                   value={currentStartPromptPreview ? 'preview' : 'write'}
                   onChange={(value) => set(startPromptPreview, value === 'preview')}
                 >
-                  <Tab value="write" label="Write" />
-                  <Tab value="preview" label="Preview" />
+                  <Tab value="write" label="編寫" />
+                  <Tab value="preview" label="預覽" />
                 </Tabs>
                 {currentStartPromptPreview ? (
                   <>
-                    <CodeView code={promptPreview} label="Prompt preview" wrap maxHeight="md" />
+                    <CodeView code={promptPreview} label="提示詞預覽" wrap maxHeight="md" />
                     <Text muted size="xs">
-                      This is exactly what will be sent to the agent.
+                      這就是會原封不動送給 agent 的內容。
                     </Text>
                   </>
                 ) : (
                   <>
                     <Textarea
-                      label="Prompt"
+                      label="提示詞"
                       rows={8}
                       value={currentStartPromptText}
                       onChange={(value) => set(startPromptText, value)}
                     />
                     <Text muted size="xs">
-                      Issue title, repository, URL, labels and milestone are added automatically.
-                      Edit only the task text here.
+                      Issue 標題、儲存庫、網址、標籤與里程碑會自動加入，
+                      這裡只需編輯任務內容。
                     </Text>
                   </>
                 )}
               </Stack>
             )}
             {currentStartProblem && (
-              <Callout tone="danger" title="Couldn't start agent">
+              <Callout tone="danger" title="無法啟動 agent">
                 <Stack gap="xs">
                   <Text size="xs">{currentStartProblem.message}</Text>
                   {currentStartProblem.next && (
@@ -3276,11 +3283,11 @@ function IssueDetailView({ issue: selectedIssue }: { issue: GitHubIssue }) {
               </Callout>
             )}
             {currentStartResult && (
-              <Callout tone="success" title="Workspace created">
+              <Callout tone="success" title="已建立工作區">
                 <Text size="xs">
                   {[currentStartResult.path, currentStartResult.branch]
                     .filter(Boolean)
-                    .join(' · ') || 'The worktree was created.'}
+                    .join(' · ') || '已建立 worktree。'}
                 </Text>
               </Callout>
             )}
@@ -3291,7 +3298,7 @@ function IssueDetailView({ issue: selectedIssue }: { issue: GitHubIssue }) {
                 disabled={currentStartBusy}
                 onPress={() => set(startPromptOpen, !currentStartPromptOpen)}
               >
-                {currentStartPromptOpen ? 'Hide prompt' : 'Show prompt'}
+                {currentStartPromptOpen ? '隱藏提示詞' : '顯示提示詞'}
               </Button>
               <Row gap="xs" align="center">
                 <Button
@@ -3300,10 +3307,10 @@ function IssueDetailView({ issue: selectedIssue }: { issue: GitHubIssue }) {
                   disabled={currentStartBusy}
                   onPress={() => set(startOpen, false)}
                 >
-                  {currentStartResult ? 'Close' : 'Cancel'}
+                  {currentStartResult ? '關閉' : '取消'}
                 </Button>
                 <Button size="xs" disabled={!canStart} onPress={startIssue}>
-                  Start agent
+                  開始啟動
                 </Button>
               </Row>
             </Row>
@@ -3312,13 +3319,13 @@ function IssueDetailView({ issue: selectedIssue }: { issue: GitHubIssue }) {
       )}
 
       {currentProblem && currentDetail && (
-        <Callout tone="warning" title="Showing cached details">
+        <Callout tone="warning" title="目前顯示的是快取的詳細內容">
           <Text size="xs">{currentProblem.message}</Text>
         </Callout>
       )}
 
       {currentProblem && !currentDetail && (
-        <EmptyState icon="warning" title="Couldn't load this issue" description={currentProblem.message}>
+        <EmptyState icon="warning" title="無法載入這個 Issue" description={currentProblem.message}>
           <Stack gap="sm">
             {currentProblem.next && (
               <Text muted size="xs">
@@ -3326,22 +3333,22 @@ function IssueDetailView({ issue: selectedIssue }: { issue: GitHubIssue }) {
               </Text>
             )}
             <Button variant="outline" size="xs" disabled={busy} onPress={refreshDetail}>
-              Try again
+              再試一次
             </Button>
           </Stack>
         </EmptyState>
       )}
 
-      {!currentProblem && busy && !currentDetail && <Spinner label="Loading issue" />}
+      {!currentProblem && busy && !currentDetail && <Spinner label="正在載入 Issue" />}
 
       {currentDetail && currentTriageOpen && (
         <Box border radius="md" padding="sm" background="card">
           <Stack gap="sm">
             <Row justify="between" align="center">
               <Text size="xs" weight="semibold">
-                Triage
+                分流
               </Text>
-              {updating && <Spinner label="Updating issue" labelHidden />}
+              {updating && <Spinner label="正在更新 Issue" labelHidden />}
             </Row>
 
             <Row gap="xs" wrap>
@@ -3353,7 +3360,7 @@ function IssueDetailView({ issue: selectedIssue }: { issue: GitHubIssue }) {
                   disabled={controlsDisabled || currentPending !== null}
                   onPress={() => set(pendingState, 'close')}
                 >
-                  Close issue
+                  關閉 Issue
                 </Button>
               ) : (
                 <Button
@@ -3362,18 +3369,18 @@ function IssueDetailView({ issue: selectedIssue }: { issue: GitHubIssue }) {
                   disabled={controlsDisabled}
                   onPress={() => changeState('open')}
                 >
-                  Reopen issue
+                  重新開啟 Issue
                 </Button>
               )}
               <Button variant="outline" size="xs" disabled={controlsDisabled} onPress={toggleAssign}>
-                {isAssignedToMe ? 'Unassign me' : 'Assign to me'}
+                {isAssignedToMe ? '取消指派給我' : '指派給我'}
               </Button>
             </Row>
 
             {currentPending === 'close' && (
-              <Callout tone="warning" title="Close this issue?">
+              <Callout tone="warning" title="要關閉這個 Issue 嗎？">
                 <Stack gap="sm">
-                  <Text size="xs">Choose how GitHub should mark it closed.</Text>
+                  <Text size="xs">選擇 GitHub 要如何標記這次關閉。</Text>
                   <Row gap="xs" wrap>
                     <Button
                       variant="solid"
@@ -3382,7 +3389,7 @@ function IssueDetailView({ issue: selectedIssue }: { issue: GitHubIssue }) {
                       disabled={controlsDisabled}
                       onPress={() => changeState('closed', 'completed')}
                     >
-                      Close as completed
+                      以「已完成」關閉
                     </Button>
                     <Button
                       variant="outline"
@@ -3391,7 +3398,7 @@ function IssueDetailView({ issue: selectedIssue }: { issue: GitHubIssue }) {
                       disabled={controlsDisabled}
                       onPress={() => changeState('closed', 'not planned')}
                     >
-                      Close as not planned
+                      以「不予處理」關閉
                     </Button>
                     <Button
                       variant="ghost"
@@ -3399,7 +3406,7 @@ function IssueDetailView({ issue: selectedIssue }: { issue: GitHubIssue }) {
                       disabled={controlsDisabled}
                       onPress={() => set(pendingState, null)}
                     >
-                      Cancel
+                      取消
                     </Button>
                   </Row>
                 </Stack>
@@ -3407,7 +3414,7 @@ function IssueDetailView({ issue: selectedIssue }: { issue: GitHubIssue }) {
             )}
 
             {currentActionProblem && (
-              <Callout tone="danger" title="Action failed">
+              <Callout tone="danger" title="操作失敗">
                 <Stack gap="xs">
                   <Text size="xs">{currentActionProblem.message}</Text>
                   {currentActionProblem.next && (
@@ -3422,8 +3429,8 @@ function IssueDetailView({ issue: selectedIssue }: { issue: GitHubIssue }) {
             <Separator />
 
             <Collapsible
-              title="Labels"
-              description={issue.labels.length ? issue.labels.map((label) => label.name).join(', ') : 'No labels'}
+              title="標籤"
+              description={issue.labels.length ? issue.labels.map((label) => label.name).join(', ') : '沒有標籤'}
               open={currentLabelsOpen}
               onChange={(open) => {
                 set(labelsOpen, open)
@@ -3431,10 +3438,10 @@ function IssueDetailView({ issue: selectedIssue }: { issue: GitHubIssue }) {
               }}
             >
               {currentMetaLoading ? (
-                <Spinner label="Loading labels" />
+                <Spinner label="正在載入標籤" />
               ) : currentMetaProblem ? (
                 <Stack gap="sm">
-                  <Callout tone="warning" title="Couldn't load labels">
+                  <Callout tone="warning" title="無法載入標籤">
                     <Text size="xs">{currentMetaProblem.message}</Text>
                   </Callout>
                   <Button
@@ -3445,7 +3452,7 @@ function IssueDetailView({ issue: selectedIssue }: { issue: GitHubIssue }) {
                       if (repo) void loadRepoMeta(repo, true)
                     }}
                   >
-                    Retry
+                    重試
                   </Button>
                 </Stack>
               ) : currentMeta ? (
@@ -3465,15 +3472,15 @@ function IssueDetailView({ issue: selectedIssue }: { issue: GitHubIssue }) {
                   </Box>
                 ) : (
                   <Text muted size="xs">
-                    This repository has no labels.
+                    這個儲存庫沒有標籤。
                   </Text>
                 )
               ) : null}
             </Collapsible>
 
             <Collapsible
-              title="Milestone"
-              description={milestone?.title ?? 'No milestone'}
+              title="里程碑"
+              description={milestone?.title ?? '沒有里程碑'}
               open={currentMilestoneOpen}
               onChange={(open) => {
                 set(milestoneOpen, open)
@@ -3481,10 +3488,10 @@ function IssueDetailView({ issue: selectedIssue }: { issue: GitHubIssue }) {
               }}
             >
               {currentMetaLoading ? (
-                <Spinner label="Loading milestones" />
+                <Spinner label="正在載入里程碑" />
               ) : currentMetaProblem ? (
                 <Stack gap="sm">
-                  <Callout tone="warning" title="Couldn't load milestones">
+                  <Callout tone="warning" title="無法載入里程碑">
                     <Text size="xs">{currentMetaProblem.message}</Text>
                   </Callout>
                   <Button
@@ -3495,17 +3502,17 @@ function IssueDetailView({ issue: selectedIssue }: { issue: GitHubIssue }) {
                       if (repo) void loadRepoMeta(repo, true)
                     }}
                   >
-                    Retry
+                    重試
                   </Button>
                 </Stack>
               ) : currentMeta ? (
                 <Select
-                  label="Milestone"
+                  label="里程碑"
                   labelHidden
                   value={milestone ? String(milestone.number) : 'none'}
                   disabled={controlsDisabled}
                   options={[
-                    { value: 'none', label: 'No milestone' },
+                    { value: 'none', label: '沒有里程碑' },
                     ...currentMeta.milestones.map((milestone) => ({
                       value: String(milestone.number),
                       label: milestone.title
@@ -3527,10 +3534,10 @@ function IssueDetailView({ issue: selectedIssue }: { issue: GitHubIssue }) {
             <Row gap="xs" align="center">
               <Avatar name={currentDetail.issue.author} />
               <Text size="xs" weight="medium">
-                {currentDetail.issue.author ?? 'unknown'}
+                {currentDetail.issue.author ?? '未知'}
               </Text>
               <Text muted size="xs">
-                opened this issue <RelativeTime at={currentDetail.issue.createdAt} />
+                開啟了這個 Issue <RelativeTime at={currentDetail.issue.createdAt} />
               </Text>
             </Row>
             <Box border radius="md" padding="sm" background="card">
@@ -3538,7 +3545,7 @@ function IssueDetailView({ issue: selectedIssue }: { issue: GitHubIssue }) {
                 <Markdown content={currentDetail.issue.body} />
               ) : (
                 <Text muted size="xs">
-                  No description provided.
+                  沒有提供說明。
                 </Text>
               )}
             </Box>
@@ -3552,22 +3559,21 @@ function IssueDetailView({ issue: selectedIssue }: { issue: GitHubIssue }) {
             <Row justify="between" align="center">
               <Row gap="sm" align="center">
                 <Text weight="semibold" size="xs">
-                  Activity
+                  活動
                 </Text>
                 <Checkbox
-                  label="Only comments"
+                  label="只看留言"
                   checked={currentOnlyComments}
                   onChange={(checked) => set(onlyComments, checked)}
                 />
               </Row>
               <Text muted size="xs">
-                {currentDetail.issue.comments}{' '}
-                {currentDetail.issue.comments === 1 ? 'comment' : 'comments'}
+                {currentDetail.issue.comments} 則留言
               </Text>
             </Row>
             {visibleTimeline.length === 0 ? (
               <Text muted size="xs">
-                {currentOnlyComments ? 'No comments yet.' : 'No activity yet.'}
+                {currentOnlyComments ? '還沒有留言。' : '還沒有活動。'}
               </Text>
             ) : (
               visibleTimeline.map((entry) =>
@@ -3581,13 +3587,13 @@ function IssueDetailView({ issue: selectedIssue }: { issue: GitHubIssue }) {
             {currentDetail.commentsHasMore && (
               <Stack gap="sm">
                 {currentCommentsProblem && (
-                  <Callout tone="warning" title="Couldn't load more comments">
+                  <Callout tone="warning" title="無法載入更多留言">
                     <Text size="xs">{currentCommentsProblem.message}</Text>
                   </Callout>
                 )}
                 <Row justify="between" align="center">
                   <Text muted size="xs">
-                    {currentDetail.comments.length} comments loaded
+                    已載入 {currentDetail.comments.length} 則留言
                   </Text>
                   <Button
                     variant="ghost"
@@ -3595,7 +3601,7 @@ function IssueDetailView({ issue: selectedIssue }: { issue: GitHubIssue }) {
                     disabled={controlsDisabled || commentsBusy}
                     onPress={() => void loadMoreComments()}
                   >
-                    {commentsBusy ? 'Loading…' : 'Load more comments'}
+                    {commentsBusy ? '載入中…' : '載入更多留言'}
                   </Button>
                 </Row>
               </Stack>
@@ -3607,12 +3613,12 @@ function IssueDetailView({ issue: selectedIssue }: { issue: GitHubIssue }) {
               <Separator />
               <Stack gap="sm">
                 <Text weight="semibold" size="xs">
-                  Add a comment
+                  新增留言
                 </Text>
                 <CommentEditor
                   disabled={controlsDisabled}
-                  label="Comment"
-                  placeholder="Leave a comment"
+                  label="留言"
+                  placeholder="寫下留言"
                   rows={4}
                   onSubmit={submitComment}
                 />

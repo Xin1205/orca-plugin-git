@@ -42,15 +42,15 @@ export async function openInOrcaBrowser(
   worktreePath?: string
 ): Promise<IssueActionResult> {
   if (!/^https?:\/\//i.test(url)) {
-    return problem('invalid_url', 'That link is not an http(s) URL.')
+    return problem('invalid_url', '這個連結不是 http(s) 網址。')
   }
 
   const cli = await findOrcaCli()
   if (!cli) {
     return problem(
       'orca_cli_missing',
-      'Orca CLI was not found.',
-      'Open Orca normally and try again.'
+      '找不到 Orca CLI。',
+      '請正常開啟 Orca 後再試一次。'
     )
   }
 
@@ -78,8 +78,8 @@ export async function openInOrcaBrowser(
     if (value?.code === 'ENOENT') {
       return problem(
         'orca_cli_missing',
-        'Orca CLI was not found.',
-        'Open Orca normally and try again.'
+        '找不到 Orca CLI。',
+        '請正常開啟 Orca 後再試一次。'
       )
     }
     const output = [value?.stderr, value?.stdout, value?.message]
@@ -89,8 +89,8 @@ export async function openInOrcaBrowser(
     const line = output.split(/\r?\n/).map((part) => part.trim()).find(Boolean)
     return problem(
       'orca_browser_failed',
-      line || 'Could not open the Orca browser.',
-      'Check that Orca is running and try again.'
+      line || '無法開啟 Orca 瀏覽器。',
+      '請確認 Orca 正在執行後再試一次。'
     )
   }
 }

@@ -55,22 +55,22 @@ const metaMemory = new Map<string, CachedRepoMeta>()
 
 const noWorkspace: IssuesProblem = {
   code: 'no_workspace',
-  message: 'No Orca workspace is focused.',
-  next: 'Open a project, then refresh.'
+  message: '目前沒有選取任何 Orca 工作區。',
+  next: '請先開啟一個專案，然後重新整理。'
 }
 
 function noRepoProblem(workspace: WorkspaceInfo): IssuesProblem {
   if (workspace.hostId && workspace.hostId !== 'local') {
     return {
       code: 'remote_workspace',
-      message: 'This workspace runs on another machine, so its GitHub repo could not be detected.',
-      next: 'Open the GitHub project in Orca, or use a local checkout.'
+      message: '這個工作區在另一台機器上執行，因此無法偵測它的 GitHub 儲存庫。',
+      next: '請在 Orca 開啟該 GitHub 專案，或使用本機的複本。'
     }
   }
   return {
     code: 'no_github_repo',
-    message: 'This workspace is not linked to a GitHub repository.',
-    next: 'Open a GitHub project, or add a GitHub remote to this checkout.'
+    message: '這個工作區沒有連結到任何 GitHub 儲存庫。',
+    next: '請開啟一個 GitHub 專案，或為這個複本加上 GitHub 遠端。'
   }
 }
 
@@ -271,8 +271,8 @@ function invalidTarget(): IssueActionResult {
   return {
     problem: {
       code: 'invalid_issue',
-      message: 'That issue is not valid.',
-      next: 'Refresh the issue and try again.'
+      message: '這個 Issue 無效。',
+      next: '請重新整理 Issue 後再試一次。'
     }
   }
 }
@@ -282,7 +282,7 @@ function invalidAction(message: string): IssueActionResult {
     problem: {
       code: 'invalid_action',
       message,
-      next: 'Fix the input and try again.'
+      next: '請修正輸入內容後再試一次。'
     }
   }
 }
@@ -334,8 +334,8 @@ async function resolveWorkspace(
     return {
       problem: {
         code: 'no_workspace',
-        message: 'The focused workspace is no longer open.',
-        next: 'Switch to a project, then refresh.'
+        message: '目前選取的工作區已經不在了。',
+        next: '請切換到某個專案，然後重新整理。'
       }
     }
   }
@@ -434,8 +434,8 @@ export default function activate(orca: OrcaWorkerApi): void {
       return {
         problem: {
           code: 'invalid_issue',
-          message: 'That issue is not valid.',
-          next: 'Refresh the issue list and try again.'
+          message: '這個 Issue 無效。',
+          next: '請重新整理 Issue 清單後再試一次。'
         }
       }
     }
@@ -478,7 +478,7 @@ export default function activate(orca: OrcaWorkerApi): void {
     if (!target) return invalidTarget()
     const page = input?.page
     if (typeof page !== 'number' || !Number.isInteger(page) || page <= 0) {
-      return invalidAction('Choose a valid comment page.')
+      return invalidAction('請選擇有效的留言頁數。')
     }
     try {
       const result = await fetchIssueComments(target.repo, target.number, page)
@@ -502,8 +502,8 @@ export default function activate(orca: OrcaWorkerApi): void {
         current: null,
         problem: {
           code: 'remote_branches',
-          message: 'Branch list is available for local workspaces only.',
-          next: 'Type the base branch instead.'
+          message: '只有本機工作區才能列出分支。',
+          next: '請改為手動輸入基底分支。'
         }
       }
     }
@@ -531,7 +531,7 @@ export default function activate(orca: OrcaWorkerApi): void {
 
   orca.panels.handle('work.open', async (input) => {
     const path = typeof input?.path === 'string' ? input.path.trim() : ''
-    if (!path) return invalidAction('Choose a workspace to open.')
+    if (!path) return invalidAction('請選擇要開啟的工作區。')
     return openWorktree(path)
   })
 
@@ -556,8 +556,8 @@ export default function activate(orca: OrcaWorkerApi): void {
       return {
         problem: {
           code: 'invalid_issue',
-          message: 'That issue is not valid.',
-          next: 'Refresh the issue and try again.'
+          message: '這個 Issue 無效。',
+          next: '請重新整理 Issue 後再試一次。'
         }
       }
     }
@@ -582,9 +582,9 @@ export default function activate(orca: OrcaWorkerApi): void {
 
   orca.panels.handle('browser.open', async (input) => {
     const url = typeof input?.url === 'string' ? input.url.trim() : ''
-    if (!url) return invalidAction('Choose an issue to open.')
+    if (!url) return invalidAction('請選擇要開啟的 Issue。')
     if (input?.placement !== 'split' && input?.placement !== 'tab') {
-      return invalidAction('Choose split or tab.')
+      return invalidAction('請選擇分割窗格或分頁。')
     }
 
     let worktreePath: string | undefined
@@ -611,8 +611,8 @@ export default function activate(orca: OrcaWorkerApi): void {
       return {
         problem: {
           code: 'invalid_repo',
-          message: 'That repository is not valid.',
-          next: 'Refresh the issue and try again.'
+          message: '這個儲存庫無效。',
+          next: '請重新整理 Issue 後再試一次。'
         }
       }
     }
@@ -640,8 +640,8 @@ export default function activate(orca: OrcaWorkerApi): void {
     const target = issueTarget(input)
     if (!target) return invalidTarget()
     const body = typeof input?.body === 'string' ? input.body.trim() : ''
-    if (!body) return invalidAction('Write a comment first.')
-    if (body.length > MAX_COMMENT_LENGTH) return invalidAction('That comment is too long.')
+    if (!body) return invalidAction('請先寫下留言。')
+    if (body.length > MAX_COMMENT_LENGTH) return invalidAction('這則留言太長了。')
     return runAction(orca, target, () => commentOnIssue(target.repo, target.number, body))
   })
 
@@ -649,10 +649,10 @@ export default function activate(orca: OrcaWorkerApi): void {
     const target = issueTarget(input)
     if (!target) return invalidTarget()
     const commentId = issueCommentId(input)
-    if (!commentId) return invalidAction('Choose a valid comment.')
+    if (!commentId) return invalidAction('請選擇有效的留言。')
     const body = typeof input?.body === 'string' ? input.body.trim() : ''
-    if (!body) return invalidAction('Write a comment first.')
-    if (body.length > MAX_COMMENT_LENGTH) return invalidAction('That comment is too long.')
+    if (!body) return invalidAction('請先寫下留言。')
+    if (body.length > MAX_COMMENT_LENGTH) return invalidAction('這則留言太長了。')
     return runAction(orca, target, () =>
       updateIssueComment(target.repo, commentId, body)
     )
@@ -662,7 +662,7 @@ export default function activate(orca: OrcaWorkerApi): void {
     const target = issueTarget(input)
     if (!target) return invalidTarget()
     const commentId = issueCommentId(input)
-    if (!commentId) return invalidAction('Choose a valid comment.')
+    if (!commentId) return invalidAction('請選擇有效的留言。')
     return runAction(orca, target, () =>
       deleteIssueComment(target.repo, commentId)
     )
@@ -672,10 +672,10 @@ export default function activate(orca: OrcaWorkerApi): void {
     const target = issueTarget(input)
     if (!target) return invalidTarget()
     const state = input?.state
-    if (state !== 'open' && state !== 'closed') return invalidAction('Choose open or closed.')
+    if (state !== 'open' && state !== 'closed') return invalidAction('請選擇開啟或關閉。')
     const reason = input?.reason
     if (reason !== undefined && reason !== 'completed' && reason !== 'not planned') {
-      return invalidAction('Choose a valid close reason.')
+      return invalidAction('請選擇有效的關閉原因。')
     }
     return runAction(orca, target, () => setIssueState(target.repo, target.number, state, reason))
   })
@@ -686,10 +686,10 @@ export default function activate(orca: OrcaWorkerApi): void {
     const title = typeof input?.title === 'string' ? input.title.trim() : ''
     const body = typeof input?.body === 'string' ? input.body : null
     if (!title || body === null) {
-      return invalidAction('Enter an issue title and description.')
+      return invalidAction('請輸入 Issue 標題與說明。')
     }
     if (title.length > 256) {
-      return invalidAction('Keep the issue title under 256 characters.')
+      return invalidAction('Issue 標題請控制在 256 字元以內。')
     }
     return runAction(orca, target, () =>
       updateIssue(target.repo, target.number, title, body)
@@ -699,7 +699,7 @@ export default function activate(orca: OrcaWorkerApi): void {
   orca.panels.handle('issues.assignMe', async (input) => {
     const target = issueTarget(input)
     if (!target) return invalidTarget()
-    if (typeof input?.assign !== 'boolean') return invalidAction('Choose whether to assign.')
+    if (typeof input?.assign !== 'boolean') return invalidAction('請選擇要指派或取消指派。')
     return runAction(orca, target, () =>
       setIssueAssigneeMe(target.repo, target.number, input.assign)
     )
@@ -709,8 +709,8 @@ export default function activate(orca: OrcaWorkerApi): void {
     const target = issueTarget(input)
     if (!target) return invalidTarget()
     const name = typeof input?.name === 'string' ? input.name.trim() : ''
-    if (!name) return invalidAction('Choose a label.')
-    if (typeof input?.add !== 'boolean') return invalidAction('Choose whether to add the label.')
+    if (!name) return invalidAction('請選擇標籤。')
+    if (typeof input?.add !== 'boolean') return invalidAction('請選擇要新增或移除標籤。')
     return runAction(orca, target, () => setIssueLabel(target.repo, target.number, name, input.add))
   })
 
@@ -719,7 +719,7 @@ export default function activate(orca: OrcaWorkerApi): void {
     if (!target) return invalidTarget()
     const milestone = input?.milestone
     if (milestone !== null && (typeof milestone !== 'number' || !Number.isInteger(milestone) || milestone <= 0)) {
-      return invalidAction('Choose a valid milestone.')
+      return invalidAction('請選擇有效的里程碑。')
     }
     return runAction(orca, target, () =>
       setIssueMilestone(target.repo, target.number, milestone)
@@ -731,14 +731,14 @@ export default function activate(orca: OrcaWorkerApi): void {
     try {
       await orca.host.call('statusBar.update', {
         id: 'needs-input',
-        text: count > 0 ? (count === 1 ? '1 needs input' : `${count} need input`) : '',
+        text: count > 0 ? (count === 1 ? '1 個需要輸入' : `${count} 個需要輸入`) : '',
         tone: count > 0 ? 'warning' : 'neutral',
         tooltip:
           count === 1
-            ? '1 GitHub issue agent needs input'
+            ? '1 個 GitHub Issue agent 需要你的輸入'
             : count > 0
-              ? `${count} GitHub issue agents need input`
-              : 'No GitHub issue agents need input',
+              ? `${count} 個 GitHub Issue agent 需要你的輸入`
+              : '沒有 GitHub Issue agent 需要你的輸入',
         visible: count > 0
       })
     } catch {

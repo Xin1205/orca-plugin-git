@@ -345,7 +345,7 @@ export function mapLinkedPullRequest(value: unknown): LinkedPullRequest | null {
       : 'open'
   return {
     number,
-    title: text(issue.title) || `Pull request #${number}`,
+    title: text(issue.title) || `PR #${number}`,
     url,
     state
   }
@@ -477,7 +477,7 @@ async function ghApi(gh: string, host: string, endpoint: string): Promise<unknow
   try {
     return JSON.parse(stdout) as unknown
   } catch {
-    throw new Error('GitHub returned an unexpected response.')
+    throw new Error('GitHub 回傳了非預期的回應。')
   }
 }
 
@@ -572,12 +572,12 @@ export async function fetchIssues(
       ghApi(gh, repo.host, `search/issues?${params.toString()}`)
     )
     if (!payload || typeof payload !== 'object') {
-      throw new Error('GitHub returned an unexpected search response.')
+      throw new Error('GitHub 回傳了非預期的搜尋結果。')
     }
     const value = payload as Record<string, unknown>
     if (typeof value.total_count === 'number') totalCount = value.total_count
     const items = value.items
-    if (!Array.isArray(items)) throw new Error('GitHub returned an unexpected search response.')
+    if (!Array.isArray(items)) throw new Error('GitHub 回傳了非預期的搜尋結果。')
 
     for (const item of items) {
       const issue = mapIssue(item)
@@ -622,7 +622,7 @@ export async function fetchIssueDetail(
   const endpoint = `repos/${encodeURIComponent(repo.owner)}/${encodeURIComponent(repo.name)}/issues/${number}`
   const issuePayload = await ghApi(gh, repo.host, endpoint)
   const issue = mapIssueDetail(issuePayload)
-  if (!issue) throw new Error('GitHub returned an unexpected issue.')
+  if (!issue) throw new Error('GitHub 回傳了非預期的 Issue。')
 
   const comments: IssueComment[] = []
   let commentsHasMore = false
@@ -996,36 +996,36 @@ export function problemForGhError(error: unknown): IssuesProblem {
   if (value?.code === 'ENOENT') {
     return {
       code: 'gh_not_found',
-      message: 'GitHub CLI (gh) is not installed, or Orca cannot find it.',
-      next: 'Install it from cli.github.com, then refresh.'
+      message: '尚未安裝 GitHub CLI（gh），或 Orca 找不到它。',
+      next: '請到 cli.github.com 安裝，然後重新整理。'
     }
   }
   if (value?.killed === true && value?.signal === 'SIGTERM') {
     return {
       code: 'github_timeout',
-      message: 'GitHub took too long to answer.',
-      next: 'Check your connection and try again.'
+      message: 'GitHub 回應太久。',
+      next: '請檢查網路連線後再試一次。'
     }
   }
   if (/not logged in|gh auth login|requires authentication|HTTP 401|bad credentials/i.test(output)) {
     return {
       code: 'gh_auth',
-      message: 'GitHub CLI is not signed in.',
-      next: 'Run gh auth login in a terminal, then refresh.'
+      message: 'GitHub CLI 尚未登入。',
+      next: '請在終端機執行 gh auth login，然後重新整理。'
     }
   }
   if (/HTTP 404|not found/i.test(output)) {
     return {
       code: 'repo_not_found',
-      message: 'That repository was not found, or this GitHub account cannot see it.',
-      next: 'Check the repo and your account with gh auth status.'
+      message: '找不到這個儲存庫，或這個 GitHub 帳號沒有權限查看。',
+      next: '請用 gh auth status 檢查儲存庫與帳號。'
     }
   }
   if (/rate limit|secondary rate|abuse detection|HTTP 429/i.test(output)) {
     return {
       code: 'rate_limited',
-      message: 'GitHub is rate-limiting requests right now.',
-      next: 'Wait a few minutes, then refresh.'
+      message: 'GitHub 目前限制了請求頻率。',
+      next: '請等幾分鐘後再重新整理。'
     }
   }
   if (
@@ -1035,13 +1035,13 @@ export function problemForGhError(error: unknown): IssuesProblem {
   ) {
     return {
       code: 'network',
-      message: 'Could not reach GitHub.',
-      next: 'Check your internet connection and try again.'
+      message: '無法連上 GitHub。',
+      next: '請檢查網路連線後再試一次。'
     }
   }
   return {
     code: 'github_error',
-    message: firstLine(output) || 'GitHub returned an error.',
-    next: 'Run gh auth status and try again.'
+    message: firstLine(output) || 'GitHub 回傳了錯誤。',
+    next: '請執行 gh auth status 後再試一次。'
   }
 }

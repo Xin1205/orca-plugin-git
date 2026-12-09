@@ -3,8 +3,8 @@
   "manifestVersion": 2,
   "id": "github-issues",
   "name": "GitHub Issues",
-  "version": "0.1.0",
-  "description": "See the current workspace's GitHub issues in Orca's right sidebar, using your GitHub CLI login.",
+  "version": "0.1.1",
+  "description": "在 Orca 右側邊欄查看目前工作區的 GitHub Issue，使用你的 GitHub CLI 登入身分。",
   "license": "MIT",
   "repository": "https://github.com/niraj-khatiwada/orca-plugin-git",
   "cover": {
@@ -28,7 +28,7 @@
     "panels": [
       {
         "id": "issues",
-        "title": "Issues",
+        "title": "Issue",
         "icon": "bug",
         "entry": "src/panel.tsx",
         "ui": "components"
@@ -37,44 +37,44 @@
     "settings": [
       {
         "key": "openLinksIn",
-        "title": "Open links in",
-        "description": "Choose whether issue links open in your system browser or Orca's built-in browser.",
+        "title": "用哪個瀏覽器開啟連結",
+        "description": "選擇 Issue 連結要用系統瀏覽器，還是 Orca 內建的瀏覽器開啟。",
         "type": "string",
         "enum": ["system", "orca"],
-        "enumLabels": ["System browser", "Orca browser"],
+        "enumLabels": ["系統瀏覽器", "Orca 瀏覽器"],
         "default": "system"
       },
       {
         "key": "orcaPlacement",
-        "title": "Orca browser placement",
-        "description": "When opening in Orca's browser, use a right split pane or a new tab.",
+        "title": "Orca 瀏覽器的開啟位置",
+        "description": "用 Orca 瀏覽器開啟時，要放在右側分割窗格，還是開新分頁。",
         "type": "string",
         "enum": ["split", "tab"],
-        "enumLabels": ["Right split pane", "New tab"],
+        "enumLabels": ["右側分割窗格", "新分頁"],
         "default": "split"
       },
       {
         "key": "defaultAgent",
-        "title": "Default agent",
-        "description": "Agent id to preselect in Start Agent, from `orca agent installed` (for example `opencode2`). Leave empty to use Orca's default agent.",
+        "title": "預設 agent",
+        "description": "「啟動 Agent」預先選好的 agent 代號，可由 `orca agent installed` 查到（例如 `opencode2`）。留空則使用 Orca 的預設 agent。",
         "type": "string",
         "default": "",
-        "placeholder": "Orca default",
+        "placeholder": "Orca 預設",
         "maxLength": 100
       },
       {
         "key": "defaultBaseBranch",
-        "title": "Default base branch",
-        "description": "What Start Agent preselects as the base branch.",
+        "title": "預設基底分支",
+        "description": "「啟動 Agent」預先選好的基底分支。",
         "type": "string",
         "enum": ["current", "repo"],
-        "enumLabels": ["Current branch", "Repository default"],
+        "enumLabels": ["目前分支", "儲存庫預設"],
         "default": "current"
       },
       {
         "key": "promptClosing",
-        "title": "Prompt closing instructions",
-        "description": "Added after the issue context and GitHub discussion command. Leave empty to omit it.",
+        "title": "提示詞結尾指示",
+        "description": "會加在 Issue 內容與 GitHub 討論指令之後。留空則不加。",
         "type": "string",
         "default": "Implement the fix, run the relevant tests, and summarize what was the issue and what changed.",
         "multiline": true,
@@ -84,7 +84,7 @@
     "commands": [
       {
         "id": "github-issues.toggle-panel",
-        "title": "GitHub Issues: Toggle panel",
+        "title": "GitHub Issues：切換面板",
         "action": "sidebar.right.toggle"
       }
     ],
@@ -93,7 +93,7 @@
         "id": "needs-input",
         "icon": "warning",
         "tone": "warning",
-        "tooltip": "GitHub issue agents needing input",
+        "tooltip": "需要你輸入的 GitHub Issue agent",
         "command": "github-issues.toggle-panel"
       }
     ]

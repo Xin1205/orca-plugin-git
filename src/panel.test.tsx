@@ -41,7 +41,7 @@ function detailHost(
 
 test('shows the focused repo and its issues', async () => {
   const view = await mount(panel, { host: makeHost({ snapshot: sampleSnapshot() }) })
-  assert.ok(view.find({ text: 'Issues' }))
+  assert.ok(view.find({ text: 'Issue 清單' }))
   assert.ok(view.find({ text: 'acme/web-app' }))
   assert.ok(view.find({ text: /Add keyboard shortcuts/ }))
   assert.equal(view.find({ text: 'enhancement' }), null)
@@ -64,7 +64,7 @@ test('asks the worker for the selected issue state', async () => {
       }
     })
   })
-  await view.select({ label: 'Issue state' }, 'closed')
+  await view.select({ label: 'Issue 狀態' }, 'closed')
   assert.equal(lastFilter, 'closed')
   assert.deepEqual(view.errors, [])
   assert.deepEqual(view.refusals, [])
@@ -74,7 +74,7 @@ test('asks the worker for the selected issue state', async () => {
 test('opens the repository issue list on GitHub', async () => {
   const host = makeHost({ snapshot: sampleSnapshot() })
   const view = await mount(panel, { host })
-  const button = view.find({ type: 'IconButton', label: 'Open issues on GitHub' })
+  const button = view.find({ type: 'IconButton', label: '在 GitHub 開啟 Issue 清單' })
   assert.ok(button)
   await view.press(button)
   const calls = host.callsOf('shell.openExternal') as { url: string }[]
@@ -87,7 +87,7 @@ test('opens the repository issue list on GitHub', async () => {
 test('opens an issue on GitHub from its row link', async () => {
   const host = makeHost({ snapshot: sampleSnapshot() })
   const view = await mount(panel, { host })
-  const button = view.find({ type: 'IconButton', label: 'Open issue #42 on GitHub' })
+  const button = view.find({ type: 'IconButton', label: '在 GitHub 開啟 Issue #42' })
   assert.ok(button)
   await view.press(button)
   const calls = host.callsOf('shell.openExternal') as { url: string }[]
@@ -114,7 +114,7 @@ test('opens links in the Orca browser when configured', async () => {
   })
   await view.settled()
   await new Promise((resolve) => setTimeout(resolve, 20))
-  const button = view.find({ type: 'IconButton', label: 'Open issue #42 on GitHub' })
+  const button = view.find({ type: 'IconButton', label: '在 GitHub 開啟 Issue #42' })
   assert.ok(button)
   await view.press(button)
   const captured = request as Record<string, unknown> | null
@@ -131,12 +131,12 @@ test('hides Start Agent while the form is open and restores it on cancel', async
   const row = view.find({ type: 'ListItem' })
   assert.ok(row)
   await view.press(row)
-  assert.ok(view.find({ type: 'Button', text: 'Start Agent' }))
-  await view.press({ type: 'Button', text: 'Start Agent' })
+  assert.ok(view.find({ type: 'Button', text: '啟動 Agent' }))
+  await view.press({ type: 'Button', text: '啟動 Agent' })
   await view.settled()
-  assert.equal(view.find({ type: 'Button', text: 'Start Agent' }), null)
-  await view.press({ type: 'Button', text: 'Cancel' })
-  assert.ok(view.find({ type: 'Button', text: 'Start Agent' }))
+  assert.equal(view.find({ type: 'Button', text: '啟動 Agent' }), null)
+  await view.press({ type: 'Button', text: '取消' })
+  assert.ok(view.find({ type: 'Button', text: '啟動 Agent' }))
   assert.deepEqual(view.errors, [])
   await view.unmount()
 })
@@ -152,16 +152,16 @@ test('requires an agent when Orca has no default', async () => {
   const row = view.find({ type: 'ListItem' })
   assert.ok(row)
   await view.press(row)
-  await view.press({ text: 'Start Agent' })
+  await view.press({ text: '啟動 Agent' })
   await view.settled()
 
   const select = view.find({ type: 'Select', label: 'Agent' })
   assert.ok(select)
   assert.equal(view.valueOf(select), '')
-  const start = view.find({ type: 'Button', text: 'Start agent' })
+  const start = view.find({ type: 'Button', text: '開始啟動' })
   assert.ok(start)
   assert.equal(start.disabled, true)
-  assert.ok(view.find({ type: 'Button', text: 'Show prompt' }))
+  assert.ok(view.find({ type: 'Button', text: '顯示提示詞' }))
   assert.equal(view.find({ type: 'Button', text: 'Create' }), null)
   assert.deepEqual(view.errors, [])
   await view.unmount()
@@ -176,13 +176,13 @@ test('shows a repo-default dropdown when git has no branches', async () => {
   const row = view.find({ type: 'ListItem' })
   assert.ok(row)
   await view.press(row)
-  await view.press({ text: 'Start Agent' })
+  await view.press({ text: '啟動 Agent' })
   await view.settled()
 
-  const base = view.find({ type: 'Select', label: 'Base branch' })
+  const base = view.find({ type: 'Select', label: '基底分支' })
   assert.ok(base)
   assert.equal(view.valueOf(base), '__default__')
-  assert.ok(view.find({ text: /No local branches found/ }))
+  assert.ok(view.find({ text: /找不到本機分支/ }))
   assert.deepEqual(view.errors, [])
   await view.unmount()
 })
@@ -202,10 +202,10 @@ test('falls back to a text branch when git cannot list branches', async () => {
   const row = view.find({ type: 'ListItem' })
   assert.ok(row)
   await view.press(row)
-  await view.press({ text: 'Start Agent' })
+  await view.press({ text: '啟動 Agent' })
   await view.settled()
 
-  assert.ok(view.find({ type: 'Input', label: 'Base branch' }))
+  assert.ok(view.find({ type: 'Input', label: '基底分支' }))
   assert.ok(view.find({ text: /Not a git repository/ }))
   assert.deepEqual(view.errors, [])
   await view.unmount()
@@ -238,19 +238,19 @@ test('starts work with the default installed agent', async () => {
   const row = view.find({ type: 'ListItem' })
   assert.ok(row)
   await view.press(row)
-  await view.press({ text: 'Start Agent' })
+  await view.press({ text: '啟動 Agent' })
   await view.settled()
 
-  const name = view.find({ type: 'Input', label: 'Workspace name' })
+  const name = view.find({ type: 'Input', label: '工作區名稱' })
   assert.ok(name)
   assert.match(String(name.props.value), /^issue-42-/)
   assert.ok(view.find({ type: 'Select', label: 'Agent' }))
-  const base = view.find({ type: 'Select', label: 'Base branch' })
+  const base = view.find({ type: 'Select', label: '基底分支' })
   assert.ok(base)
   assert.equal(view.valueOf(base), 'main')
-  await view.select({ type: 'Select', label: 'Base branch' }, 'feature')
+  await view.select({ type: 'Select', label: '基底分支' }, 'feature')
 
-  await view.press({ text: 'Start agent' })
+  await view.press({ text: '開始啟動' })
   await view.settled()
   const captured = startInput as Record<string, unknown> | null
   assert.ok(captured)
@@ -264,7 +264,7 @@ test('starts work with the default installed agent', async () => {
   const openedInput = opened as Record<string, unknown> | null
   assert.ok(openedInput)
   assert.equal(openedInput.path, '/tmp/issue-42')
-  assert.equal(view.find({ type: 'Textarea', label: 'Agent prompt' }), null)
+  assert.equal(view.find({ type: 'Textarea', label: 'Agent 提示詞' }), null)
   assert.deepEqual(view.errors, [])
   await view.unmount()
 })
@@ -297,26 +297,26 @@ test('edits the prompt before starting the agent', async () => {
   const row = view.find({ type: 'ListItem' })
   assert.ok(row)
   await view.press(row)
-  await view.press({ text: 'Start Agent' })
+  await view.press({ text: '啟動 Agent' })
   await view.settled()
 
-  await view.press({ type: 'Button', text: 'Show prompt' })
-  const prompt = view.find({ type: 'Textarea', label: 'Prompt' })
+  await view.press({ type: 'Button', text: '顯示提示詞' })
+  const prompt = view.find({ type: 'Textarea', label: '提示詞' })
   assert.ok(prompt)
   assert.match(String(prompt.props.value), /shortcut panel closes/)
   assert.equal(String(prompt.props.value).includes('Repository:'), false)
-  assert.ok(view.find({ type: 'Button', text: 'Hide prompt' }))
+  assert.ok(view.find({ type: 'Button', text: '隱藏提示詞' }))
 
   await view.type(prompt, '\nExtra instructions', { replace: false })
-  await view.select({ label: 'Prompt mode' }, 'preview')
+  await view.select({ label: '提示詞模式' }, 'preview')
   const preview = view.find({ type: 'CodeView' })
   assert.ok(preview)
   const previewCode = String(preview.props.code)
   assert.match(previewCode, /Work on GitHub issue #42/)
   assert.match(previewCode, /Repository: acme\/web-app/)
   assert.match(previewCode, /Extra instructions/)
-  await view.select({ label: 'Prompt mode' }, 'write')
-  await view.press({ type: 'Button', text: 'Start agent' })
+  await view.select({ label: '提示詞模式' }, 'write')
+  await view.press({ type: 'Button', text: '開始啟動' })
   await view.settled()
 
   const captured = startInput as Record<string, unknown> | null
@@ -326,7 +326,7 @@ test('edits the prompt before starting the agent', async () => {
   const openedInput = opened as Record<string, unknown> | null
   assert.ok(openedInput)
   assert.equal(openedInput.path, '/tmp/issue-42')
-  assert.equal(view.find({ text: 'Agent prompt · #42' }), null)
+  assert.equal(view.find({ text: 'Agent 提示詞 · #42' }), null)
   assert.deepEqual(view.errors, [])
   await view.unmount()
 })
@@ -365,18 +365,18 @@ test('shows a scoped prompt card when the agent fails', async () => {
   const row = view.find({ type: 'ListItem' })
   assert.ok(row)
   await view.press(row)
-  await view.press({ text: 'Start Agent' })
+  await view.press({ text: '啟動 Agent' })
   await view.settled()
 
-  await view.press({ type: 'Button', text: 'Start agent' })
+  await view.press({ type: 'Button', text: '開始啟動' })
   await view.settled()
 
   const openedInput = opened as Record<string, unknown> | null
   assert.ok(openedInput)
   assert.equal(openedInput.path, '/tmp/issue-42')
-  assert.ok(view.find({ text: 'Agent prompt · #42' }))
+  assert.ok(view.find({ text: 'Agent 提示詞 · #42' }))
   assert.ok(view.find({ text: /The agent did not start/ }))
-  const textarea = view.find({ type: 'Textarea', label: 'Agent prompt' })
+  const textarea = view.find({ type: 'Textarea', label: 'Agent 提示詞' })
   assert.ok(textarea)
   assert.match(String(textarea.props.value), /Work on GitHub issue #42/)
 
@@ -388,7 +388,7 @@ test('shows a scoped prompt card when the agent fails', async () => {
       terminals: []
     }
   })
-  assert.equal(view.find({ text: 'Agent prompt · #42' }), null)
+  assert.equal(view.find({ text: 'Agent 提示詞 · #42' }), null)
 
   await view.emit('workspace.changed', {
     context: {
@@ -398,7 +398,7 @@ test('shows a scoped prompt card when the agent fails', async () => {
       terminals: []
     }
   })
-  assert.ok(view.find({ text: 'Agent prompt · #42' }))
+  assert.ok(view.find({ text: 'Agent 提示詞 · #42' }))
   assert.deepEqual(view.errors, [])
   await view.unmount()
 })
@@ -428,10 +428,10 @@ test('shows linked workspace state and opens it', async () => {
   })
   await view.settled()
 
-  const branch = view.find({ type: 'IconButton', label: 'Open workspace for issue #42' })
+  const branch = view.find({ type: 'IconButton', label: '開啟 Issue #42 的工作區' })
   assert.ok(branch)
   assert.equal(branch.props.tone, 'accent')
-  assert.match(String(branch.props.tooltip), /Working/)
+  assert.match(String(branch.props.tooltip), /進行中/)
   await view.press(branch)
   const firstOpen = opened as Record<string, unknown> | null
   assert.ok(firstOpen)
@@ -440,11 +440,11 @@ test('shows linked workspace state and opens it', async () => {
   const row = view.find({ type: 'ListItem' })
   assert.ok(row)
   await view.press(row)
-  assert.ok(view.find({ text: 'Orca workspace' }))
+  assert.ok(view.find({ text: 'Orca 工作區' }))
   assert.ok(view.find({ text: 'issue-42-fix' }))
-  assert.ok(view.find({ text: 'Working' }))
+  assert.ok(view.find({ text: '進行中' }))
 
-  const open = view.find({ type: 'Button', text: 'Open' })
+  const open = view.find({ type: 'Button', text: '開啟' })
   assert.ok(open)
   await view.press(open)
   assert.deepEqual(view.errors, [])
@@ -484,10 +484,10 @@ test('shows linked agent state in the issue list row', async () => {
   })
   await view.settled()
 
-  assert.ok(view.find({ text: 'Agent working' }))
+  assert.ok(view.find({ text: 'Agent 進行中' }))
   const agent = view.find({
     type: 'IconButton',
-    label: 'Open workspace for issue #42'
+    label: '開啟 Issue #42 的工作區'
   })
   assert.ok(agent)
   assert.equal(agent.props.icon, 'agent')
@@ -539,15 +539,15 @@ test('shows merged worktrees and opens the pull request', async () => {
   })
   await view.settled()
 
-  assert.ok(view.find({ text: 'Merged' }))
+  assert.ok(view.find({ text: '已合併' }))
   const merged = view.find({
     type: 'IconButton',
-    label: 'Open merged pull request #229 on GitHub'
+    label: '在 GitHub 開啟已合併的 PR #229'
   })
   assert.ok(merged)
   assert.equal(merged.props.icon, 'check')
   assert.equal(merged.props.tone, 'success')
-  assert.match(String(merged.props.tooltip), /PR #229 merged/)
+  assert.match(String(merged.props.tooltip), /PR #229 已合併/)
   await view.press(merged)
   const calls = view.host.callsOf('shell.openExternal') as { url: string }[]
   assert.equal(calls.length, 1)
@@ -556,7 +556,7 @@ test('shows merged worktrees and opens the pull request', async () => {
   const row = view.find({ type: 'ListItem' })
   assert.ok(row)
   await view.press(row)
-  const chip = view.find({ type: 'Button', text: 'Merged' })
+  const chip = view.find({ type: 'Button', text: '已合併' })
   assert.ok(chip)
   assert.equal(chip.props.icon, 'check')
   await view.press(chip)
@@ -610,18 +610,18 @@ test('shows Merged only when every linked worktree is merged', async () => {
     })
   })
   await mixed.settled()
-  assert.ok(mixed.find({ text: '2 workspaces' }))
+  assert.ok(mixed.find({ text: '2 個工作區' }))
   const agent = mixed.find({
     type: 'IconButton',
-    label: 'Open workspace for issue #42'
+    label: '開啟 Issue #42 的工作區'
   })
   assert.ok(agent)
   assert.equal(agent.props.icon, 'agent')
   const mixedRow = mixed.find({ type: 'ListItem' })
   assert.ok(mixedRow)
   await mixed.press(mixedRow)
-  assert.ok(mixed.find({ type: 'Button', text: 'Merged' }))
-  assert.ok(mixed.find({ type: 'Button', text: 'Agent working' }))
+  assert.ok(mixed.find({ type: 'Button', text: '已合併' }))
+  assert.ok(mixed.find({ type: 'Button', text: 'Agent 進行中' }))
   await mixed.unmount()
 
   const all = await mount(panel, {
@@ -640,11 +640,11 @@ test('shows Merged only when every linked worktree is merged', async () => {
     })
   })
   await all.settled()
-  assert.ok(all.find({ text: 'Merged' }))
+  assert.ok(all.find({ text: '已合併' }))
   assert.ok(
     all.find({
       type: 'IconButton',
-      label: 'Open merged pull request #229 on GitHub'
+      label: '在 GitHub 開啟已合併的 PR #229'
     })
   )
   assert.deepEqual(all.errors, [])
@@ -694,8 +694,8 @@ test('filters merged worktrees', async () => {
     })
   })
   await view.settled()
-  await view.press({ type: 'Button', text: /Filters/ })
-  await view.select({ label: 'Workspace' }, 'merged')
+  await view.press({ type: 'Button', text: /篩選/ })
+  await view.select({ label: '工作區' }, 'merged')
   assert.ok(view.find({ text: /Add keyboard shortcuts/ }))
   assert.equal(view.find({ text: /Cache the issue list/ }), null)
   assert.deepEqual(view.errors, [])
@@ -724,8 +724,8 @@ test('marks the current workspace instead of offering Open', async () => {
   const row = view.find({ type: 'ListItem' })
   assert.ok(row)
   await view.press(row)
-  assert.ok(view.find({ text: 'Current' }))
-  assert.equal(view.find({ type: 'Button', text: 'Open' }), null)
+  assert.ok(view.find({ text: '目前' }))
+  assert.equal(view.find({ type: 'Button', text: '開啟' }), null)
   assert.deepEqual(view.errors, [])
   await view.unmount()
 })
@@ -763,15 +763,15 @@ test('shows pull requests linked to the issue', async () => {
   const row = view.find({ type: 'ListItem' })
   assert.ok(row)
   await view.press(row)
-  assert.ok(view.find({ text: 'Pull requests' }))
+  assert.ok(view.find({ text: 'PR' }))
   assert.ok(view.find({ text: /Merged fix/ }))
-  assert.ok(view.find({ text: 'Merged' }))
+  assert.ok(view.find({ text: '已合併' }))
   assert.ok(view.find({ text: /Open fix/ }))
   assert.ok(view.find({ text: /Closed fix/ }))
 
   const link = view.find({
     type: 'IconButton',
-    label: 'Open pull request #123 on GitHub'
+    label: '在 GitHub 開啟 PR #123'
   })
   assert.ok(link)
   await view.press(link)
@@ -835,7 +835,7 @@ test('shows linked agent activity and opens its workspace', async () => {
   assert.ok(row)
   await view.press(row)
 
-  const working = view.find({ type: 'Button', text: 'Agent working' })
+  const working = view.find({ type: 'Button', text: 'Agent 進行中' })
   assert.ok(working)
   assert.equal(working.props.icon, 'agent')
   assert.equal(working.props.tone, 'accent')
@@ -846,7 +846,7 @@ test('shows linked agent activity and opens its workspace', async () => {
   assert.ok(openedInput)
   assert.equal(openedInput.path, '/tmp/issue-42-working')
 
-  const waiting = view.find({ type: 'Button', text: 'Agent needs you' })
+  const waiting = view.find({ type: 'Button', text: 'Agent 需要你' })
   assert.ok(waiting)
   assert.equal(waiting.props.tone, 'warning')
   assert.match(String(waiting.props.tooltip), /claude/)
@@ -877,7 +877,7 @@ test('shows the changed-file count on the workspace card', async () => {
   const row = view.find({ type: 'ListItem' })
   assert.ok(row)
   await view.press(row)
-  assert.ok(view.find({ text: /3 changes/ }))
+  assert.ok(view.find({ text: /3 項變更/ }))
   assert.equal(view.find({ type: 'Button', text: 'Changes' }), null)
   assert.deepEqual(view.errors, [])
   await view.unmount()
@@ -901,13 +901,13 @@ test('uses the configured default agent and base branch', async () => {
   const row = view.find({ type: 'ListItem' })
   assert.ok(row)
   await view.press(row)
-  await view.press({ text: 'Start Agent' })
+  await view.press({ text: '啟動 Agent' })
   await view.settled()
 
   const agent = view.find({ type: 'Select', label: 'Agent' })
   assert.ok(agent)
   assert.equal(view.valueOf(agent), 'claude-agent-teams')
-  const base = view.find({ type: 'Select', label: 'Base branch' })
+  const base = view.find({ type: 'Select', label: '基底分支' })
   assert.ok(base)
   assert.equal(view.valueOf(base), '__default__')
   assert.deepEqual(view.errors, [])
@@ -922,9 +922,9 @@ test('previews the configured prompt closing instructions', async () => {
   const row = view.find({ type: 'ListItem' })
   assert.ok(row)
   await view.press(row)
-  await view.press({ text: 'Start Agent' })
-  await view.press({ text: 'Show prompt' })
-  await view.select({ label: 'Prompt mode' }, 'preview')
+  await view.press({ text: '啟動 Agent' })
+  await view.press({ text: '顯示提示詞' })
+  await view.select({ label: '提示詞模式' }, 'preview')
   const preview = view.find({ type: 'CodeView' })
   assert.ok(preview)
   const code = String(preview.props.code)
@@ -951,29 +951,29 @@ test('edits issue title and body', async () => {
 
   const edit = view.find({
     type: 'IconButton',
-    label: 'Edit issue title and body'
+    label: '編輯 Issue 標題與內文'
   })
   assert.ok(edit)
   await view.press(edit)
 
-  const title = view.find({ type: 'Input', label: 'Title' })
+  const title = view.find({ type: 'Input', label: '標題' })
   assert.ok(title)
   assert.match(String(title.props.value), /Add keyboard shortcuts/)
   await view.type(title, 'Updated issue title', { replace: true })
-  const body = view.find({ type: 'Textarea', label: 'Description' })
+  const body = view.find({ type: 'Textarea', label: '說明' })
   assert.ok(body)
   await view.type(body, 'Updated issue body', { replace: true })
-  await view.select({ label: 'Issue body mode' }, 'preview')
+  await view.select({ label: 'Issue 內文模式' }, 'preview')
   assert.ok(view.find({ type: 'Markdown', text: /Updated issue body/ }))
 
-  await view.press({ type: 'Button', text: 'Save' })
+  await view.press({ type: 'Button', text: '儲存' })
   await view.settled()
   const captured = updateInput as Record<string, unknown> | null
   assert.ok(captured)
   assert.equal(captured.title, 'Updated issue title')
   assert.equal(captured.body, 'Updated issue body')
   assert.ok(view.find({ text: 'Updated issue title' }))
-  assert.equal(view.find({ type: 'Textarea', label: 'Description' }), null)
+  assert.equal(view.find({ type: 'Textarea', label: '說明' }), null)
   assert.deepEqual(view.errors, [])
   await view.unmount()
 })
@@ -998,11 +998,11 @@ test('links activity references to their source', async () => {
   const row = view.find({ type: 'ListItem' })
   assert.ok(row)
   await view.press(row)
-  const onlyComments = view.find({ type: 'Checkbox', label: 'Only comments' })
+  const onlyComments = view.find({ type: 'Checkbox', label: '只看留言' })
   assert.ok(onlyComments)
   await view.toggle(onlyComments)
 
-  const link = view.find({ type: 'Link', text: 'referenced this' })
+  const link = view.find({ type: 'Link', text: '引用了此 Issue' })
   assert.ok(link)
   await view.press(link)
   const calls = view.host.callsOf('shell.openExternal') as { url: string }[]
@@ -1046,26 +1046,26 @@ test('shows needs-input banner and workspace filters', async () => {
   })
   await view.settled()
 
-  assert.ok(view.find({ text: /issue-42-waiting is waiting for you/ }))
-  await view.press({ type: 'Button', text: 'Open' })
+  assert.ok(view.find({ text: /issue-42-waiting 正在等你/ }))
+  await view.press({ type: 'Button', text: '開啟' })
   const openedInput = opened as Record<string, unknown> | null
   assert.ok(openedInput)
   assert.equal(openedInput.path, '/tmp/issue-42')
 
-  await view.press({ type: 'Button', text: /Filters/ })
-  await view.select({ label: 'Workspace' }, 'needs-input')
+  await view.press({ type: 'Button', text: /篩選/ })
+  await view.select({ label: '工作區' }, 'needs-input')
   assert.ok(view.find({ text: /Add keyboard shortcuts/ }))
   assert.equal(view.find({ text: /Cache the issue list/ }), null)
-  assert.equal(view.find({ text: /is waiting for you/ }), null)
+  assert.equal(view.find({ text: /正在等你/ }), null)
 
-  await view.select({ label: 'Workspace' }, 'working')
+  await view.select({ label: '工作區' }, 'working')
   assert.equal(view.find({ text: /Add keyboard shortcuts/ }), null)
   assert.ok(view.find({ text: /Cache the issue list/ }))
 
-  await view.select({ label: 'Workspace' }, 'all')
+  await view.select({ label: '工作區' }, 'all')
   assert.ok(view.find({ text: /Add keyboard shortcuts/ }))
   assert.ok(view.find({ text: /Cache the issue list/ }))
-  assert.ok(view.find({ text: /is waiting for you/ }))
+  assert.ok(view.find({ text: /正在等你/ }))
   assert.deepEqual(view.errors, [])
   await view.unmount()
 })
@@ -1082,7 +1082,7 @@ test('shows issue details and comments inside the panel', async () => {
   const row = view.find({ type: 'ListItem' })
   assert.ok(row)
   await view.press(row)
-  assert.ok(view.find({ text: /opened this issue/ }))
+  assert.ok(view.find({ text: /開啟了這個 Issue/ }))
   const markdowns = view.findAll({ type: 'Markdown' })
   assert.ok(markdowns[0])
   assert.match(String(markdowns[0].props.content), /The shortcut panel closes/)
@@ -1090,14 +1090,14 @@ test('shows issue details and comments inside the panel', async () => {
   assert.match(String(markdowns[1].props.content), /I can reproduce/)
   assert.ok(view.find({ text: /bob/ }))
 
-  const github = view.find({ type: 'IconButton', label: 'Open issue on GitHub' })
+  const github = view.find({ type: 'IconButton', label: '在 GitHub 開啟 Issue' })
   assert.ok(github)
   await view.press(github)
   const calls = host.callsOf('shell.openExternal') as { url: string }[]
   assert.equal(calls.length, 1)
   assert.equal(calls[0]?.url, 'https://github.com/acme/web-app/issues/42')
 
-  await view.press({ text: '← Back' })
+  await view.press({ text: '← 返回' })
   assert.ok(view.find({ text: /Add keyboard shortcuts/ }))
   assert.equal(view.find({ type: 'Markdown' }), null)
   assert.deepEqual(view.errors, [])
@@ -1111,19 +1111,19 @@ test('filters activity to comments and remembers the preference', async () => {
   const row = view.find({ type: 'ListItem' })
   assert.ok(row)
   await view.press(row)
-  assert.equal(view.find({ text: /self-assigned/ }), null)
+  assert.equal(view.find({ text: /指派給自己/ }), null)
 
-  const checkbox = view.find({ type: 'Checkbox', label: 'Only comments' })
+  const checkbox = view.find({ type: 'Checkbox', label: '只看留言' })
   assert.ok(checkbox)
   await view.toggle(checkbox)
-  assert.ok(view.find({ text: /self-assigned/ }))
+  assert.ok(view.find({ text: /指派給自己/ }))
   assert.ok(
     view
       .findAll({ type: 'Markdown' })
       .some((markdown) => String(markdown.props.content).includes('I can reproduce'))
   )
   await view.toggle(checkbox)
-  assert.equal(view.find({ text: /self-assigned/ }), null)
+  assert.equal(view.find({ text: /指派給自己/ }), null)
   await view.unmount()
 
   const remembered = await mount(panel, {
@@ -1133,8 +1133,8 @@ test('filters activity to comments and remembers the preference', async () => {
   const rememberedRow = remembered.find({ type: 'ListItem' })
   assert.ok(rememberedRow)
   await remembered.press(rememberedRow)
-  assert.equal(remembered.find({ text: /self-assigned/ }), null)
-  assert.ok(remembered.find({ type: 'Checkbox', label: 'Only comments' }))
+  assert.equal(remembered.find({ text: /指派給自己/ }), null)
+  assert.ok(remembered.find({ type: 'Checkbox', label: '只看留言' }))
   await remembered.unmount()
 })
 
@@ -1144,16 +1144,16 @@ test('quotes a comment into the composer', async () => {
   assert.ok(row)
   await view.press(row)
 
-  const reply = view.find({ text: 'Reply' })
+  const reply = view.find({ text: '回覆' })
   assert.ok(reply)
   await view.press(reply)
 
   const textarea = view.find({ type: 'Textarea' })
   assert.ok(textarea)
-  assert.match(String(textarea.props.value), /@bob commented/)
+  assert.match(String(textarea.props.value), /@bob 留言/)
   assert.match(String(textarea.props.value), /Thanks for the report/)
   assert.equal(String(textarea.props.value).includes('View comment'), false)
-  assert.ok(view.find({ text: /Replying to/ }))
+  assert.ok(view.find({ text: /回覆/ }))
   assert.deepEqual(view.errors, [])
   assert.deepEqual(view.warnings, [])
   await view.unmount()
@@ -1209,7 +1209,7 @@ test('loads the next 20 comments', async () => {
   assert.ok(row)
   await view.press(row)
 
-  const loadMore = view.find({ text: 'Load more comments' })
+  const loadMore = view.find({ text: '載入更多留言' })
   assert.ok(loadMore)
   await view.press(loadMore)
   assert.equal(page, 2)
@@ -1218,7 +1218,7 @@ test('loads the next 20 comments', async () => {
       .findAll({ type: 'Markdown' })
       .some((markdown) => String(markdown.props.content) === 'Comment 20')
   )
-  assert.equal(view.find({ text: 'Load more comments' }), null)
+  assert.equal(view.find({ text: '載入更多留言' }), null)
   assert.deepEqual(view.errors, [])
   assert.deepEqual(view.warnings, [])
   await view.unmount()
@@ -1238,7 +1238,7 @@ test('posts a comment from the detail view', async () => {
   assert.ok(row)
   await view.press(row)
   await view.type({ type: 'Textarea' }, 'Looks good to me')
-  await view.press({ text: 'Comment' })
+  await view.press({ text: '留言' })
   assert.equal(body, 'Looks good to me')
   assert.deepEqual(view.errors, [])
   assert.deepEqual(view.warnings, [])
@@ -1260,27 +1260,27 @@ test('edits a comment from the detail view', async () => {
   assert.ok(row)
   await view.press(row)
 
-  const edit = view.find({ type: 'Button', text: 'Edit' })
+  const edit = view.find({ type: 'Button', text: '編輯' })
   assert.ok(edit)
   await view.press(edit)
 
-  const textarea = view.find({ type: 'Textarea', label: 'Edit comment' })
+  const textarea = view.find({ type: 'Textarea', label: '編輯留言' })
   assert.ok(textarea)
   assert.match(String(textarea.props.value), /I can reproduce/)
   await view.type(textarea, 'Updated comment body', { replace: true })
-  await view.select({ label: 'Comment edit mode' }, 'preview')
+  await view.select({ label: '留言編輯模式' }, 'preview')
   assert.ok(
     view
       .findAll({ type: 'Markdown' })
       .some((markdown) => String(markdown.props.content) === 'Updated comment body')
   )
-  await view.select({ label: 'Comment edit mode' }, 'write')
-  await view.press({ type: 'Button', text: 'Save' })
+  await view.select({ label: '留言編輯模式' }, 'write')
+  await view.press({ type: 'Button', text: '儲存' })
   await view.settled()
 
   assert.equal(input.commentId, 'comment-1')
   assert.equal(input.body, 'Updated comment body')
-  assert.equal(view.find({ type: 'Textarea', label: 'Edit comment' }), null)
+  assert.equal(view.find({ type: 'Textarea', label: '編輯留言' }), null)
   assert.ok(
     view
       .findAll({ type: 'Markdown' })
@@ -1304,12 +1304,12 @@ test('confirms and deletes a comment', async () => {
   const row = view.find({ type: 'ListItem' })
   assert.ok(row)
   await view.press(row)
-  assert.ok(view.find({ text: /3 comments/ }))
+  assert.ok(view.find({ text: /3 則留言/ }))
 
-  await view.press({ type: 'Button', text: 'Delete' })
+  await view.press({ type: 'Button', text: '刪除' })
   const confirm = view.find({ type: 'Callout' })
-  assert.equal(confirm?.props.title, 'Delete this comment?')
-  await view.press({ type: 'Button', text: 'Delete comment' })
+  assert.equal(confirm?.props.title, '要刪除這則留言嗎？')
+  await view.press({ type: 'Button', text: '刪除留言' })
   await view.settled()
 
   assert.equal(input.commentId, 'comment-1')
@@ -1319,7 +1319,7 @@ test('confirms and deletes a comment', async () => {
       .some((markdown) => String(markdown.props.content).includes('I can reproduce')),
     false
   )
-  assert.ok(view.find({ text: /2 comments/ }))
+  assert.ok(view.find({ text: /2 則留言/ }))
   assert.equal(view.find({ type: 'Callout' }), null)
   assert.deepEqual(view.errors, [])
   assert.deepEqual(view.refusals, [])
@@ -1339,9 +1339,9 @@ test('only offers edit and delete on your own comments', async () => {
   const row = view.find({ type: 'ListItem' })
   assert.ok(row)
   await view.press(row)
-  assert.equal(view.find({ type: 'Button', text: 'Edit' }), null)
-  assert.equal(view.find({ type: 'Button', text: 'Delete' }), null)
-  assert.ok(view.find({ type: 'Button', text: 'Reply' }))
+  assert.equal(view.find({ type: 'Button', text: '編輯' }), null)
+  assert.equal(view.find({ type: 'Button', text: '刪除' }), null)
+  assert.ok(view.find({ type: 'Button', text: '回覆' }))
   assert.deepEqual(view.errors, [])
   await view.unmount()
 })
@@ -1359,11 +1359,11 @@ test('does not edit a truncated comment', async () => {
   const row = view.find({ type: 'ListItem' })
   assert.ok(row)
   await view.press(row)
-  const edit = view.find({ type: 'Button', text: 'Edit' })
+  const edit = view.find({ type: 'Button', text: '編輯' })
   assert.ok(edit)
   assert.equal(edit.props.disabled, true)
-  assert.match(String(edit.props.tooltip), /8,000 characters/)
-  assert.equal(view.find({ type: 'Textarea', label: 'Edit comment' }), null)
+  assert.match(String(edit.props.tooltip), /8,000 字元/)
+  assert.equal(view.find({ type: 'Textarea', label: '編輯留言' }), null)
   assert.deepEqual(view.errors, [])
   await view.unmount()
 })
@@ -1381,14 +1381,14 @@ test('confirms and closes an issue', async () => {
   const row = view.find({ type: 'ListItem' })
   assert.ok(row)
   await view.press(row)
-  await view.press({ text: /Triage/ })
-  await view.press({ text: 'Close issue' })
+  await view.press({ text: /分流/ })
+  await view.press({ text: '關閉 Issue' })
   const confirm = view.find({ type: 'Callout' })
-  assert.equal(confirm?.props.title, 'Close this issue?')
-  await view.press({ text: 'Close as completed' })
+  assert.equal(confirm?.props.title, '要關閉這個 Issue 嗎？')
+  await view.press({ text: '以「已完成」關閉' })
   assert.equal(state.state, 'closed')
   assert.equal(state.reason, 'completed')
-  assert.ok(view.find({ text: 'Reopen issue' }))
+  assert.ok(view.find({ text: '重新開啟 Issue' }))
   await view.unmount()
 })
 
@@ -1412,11 +1412,11 @@ test('reopens without confirmation and omits the close reason', async () => {
   const row = view.find({ type: 'ListItem' })
   assert.ok(row)
   await view.press(row)
-  await view.press({ text: /Triage/ })
-  await view.press({ text: 'Reopen issue' })
+  await view.press({ text: /分流/ })
+  await view.press({ text: '重新開啟 Issue' })
   assert.equal(input.state, 'open')
   assert.equal('reason' in input, false)
-  assert.ok(view.find({ text: 'Close issue' }))
+  assert.ok(view.find({ text: '關閉 Issue' }))
   assert.deepEqual(view.errors, [])
   assert.deepEqual(view.warnings, [])
   await view.unmount()
@@ -1435,10 +1435,10 @@ test('assigns the issue to me', async () => {
   const row = view.find({ type: 'ListItem' })
   assert.ok(row)
   await view.press(row)
-  await view.press({ text: /Triage/ })
-  await view.press({ text: 'Assign to me' })
+  await view.press({ text: /分流/ })
+  await view.press({ text: '指派給我' })
   assert.equal(assign, true)
-  assert.ok(view.find({ text: 'Unassign me' }))
+  assert.ok(view.find({ text: '取消指派給我' }))
   await view.unmount()
 })
 
@@ -1457,7 +1457,7 @@ test('toggles a label from the detail view', async () => {
   const row = view.find({ type: 'ListItem' })
   assert.ok(row)
   await view.press(row)
-  await view.press({ text: /Triage/ })
+  await view.press({ text: /分流/ })
   const collapsibles = view.findAll({ type: 'Collapsible' })
   assert.equal(collapsibles.length, 2)
   await view.toggle(collapsibles[0]!)
@@ -1485,7 +1485,7 @@ test('changes the milestone from the detail view', async () => {
   const row = view.find({ type: 'ListItem' })
   assert.ok(row)
   await view.press(row)
-  await view.press({ text: /Triage/ })
+  await view.press({ text: /分流/ })
   const collapsibles = view.findAll({ type: 'Collapsible' })
   assert.equal(collapsibles.length, 2)
   await view.toggle(collapsibles[1]!)
@@ -1555,9 +1555,9 @@ test('sends server-side search queries', async () => {
 
   await view.type({ type: 'Input' }, 'nothing-matches', { replace: true, submit: true })
   assert.equal(lastSearch, 'nothing-matches')
-  assert.ok(view.find({ type: 'EmptyState', label: 'No matching issues' }))
+  assert.ok(view.find({ type: 'EmptyState', label: '沒有符合的 Issue' }))
 
-  await view.press({ text: 'Clear search and filters' })
+  await view.press({ text: '清除搜尋與篩選' })
   assert.ok(view.find({ text: /Add keyboard shortcuts/ }))
   assert.deepEqual(view.errors, [])
   await view.unmount()
@@ -1577,17 +1577,17 @@ test('sends sort and filter options to the worker', async () => {
       }
     })
   })
-  await view.press({ text: /Filters/ })
+  await view.press({ text: /篩選/ })
   await view.settled()
-  assert.ok(view.find({ type: 'Select', label: 'Label' }))
+  assert.ok(view.find({ type: 'Select', label: '標籤' }))
 
-  await view.toggle({ label: 'Assigned to me' })
+  await view.toggle({ label: '指派給我' })
   assert.equal(requests.at(-1)?.assignedToMe, true)
 
-  await view.select({ label: 'Sort' }, 'oldest')
+  await view.select({ label: '排序' }, 'oldest')
   assert.equal(requests.at(-1)?.sort, 'oldest')
 
-  await view.select({ label: 'Label' }, 'bug')
+  await view.select({ label: '標籤' }, 'bug')
   assert.equal(requests.at(-1)?.label, 'bug')
   assert.deepEqual(view.errors, [])
   assert.deepEqual(view.warnings, [])
@@ -1611,7 +1611,7 @@ test('refresh buttons force a fresh list and detail request', async () => {
   })
   await view.settled()
 
-  await view.press({ type: 'IconButton', label: 'Refresh issues' })
+  await view.press({ type: 'IconButton', label: '重新整理 Issue' })
   await view.settled()
   assert.equal(listRefreshes.at(-1), true)
 
@@ -1621,7 +1621,7 @@ test('refresh buttons force a fresh list and detail request', async () => {
   await view.settled()
   assert.equal(detailRefreshes.at(-1), false)
 
-  await view.press({ type: 'IconButton', label: 'Refresh issue' })
+  await view.press({ type: 'IconButton', label: '重新整理 Issue' })
   await view.settled()
   assert.equal(detailRefreshes.at(-1), true)
   assert.deepEqual(view.errors, [])
@@ -1653,7 +1653,7 @@ test('refreshing an issue replaces the visible detail', async () => {
   await view.settled()
   assert.ok(view.find({ text: 'Add keyboard shortcuts for issue filters' }))
 
-  await view.press({ type: 'IconButton', label: 'Refresh issue' })
+  await view.press({ type: 'IconButton', label: '重新整理 Issue' })
   await view.settled()
   assert.equal(refreshes.at(-1), true)
   assert.ok(view.find({ text: 'Freshly refreshed issue' }))
@@ -1768,8 +1768,8 @@ test('does not force a refresh when changing tabs', async () => {
     })
   })
   const afterMount = inputs.length
-  await view.select({ label: 'Issue state' }, 'closed')
-  await view.select({ label: 'Issue state' }, 'open')
+  await view.select({ label: 'Issue 狀態' }, 'closed')
+  await view.select({ label: 'Issue 狀態' }, 'open')
   assert.equal(
     inputs.slice(afterMount).some((input) => input.refresh === true),
     false
@@ -1853,7 +1853,7 @@ test('keeps issues and detail when switching worktrees of the same repo', async 
 
   assert.equal(listCalls, beforeList)
   assert.equal(detailCalls, beforeDetail)
-  assert.ok(view.find({ text: /opened this issue/ }))
+  assert.ok(view.find({ text: /開啟了這個 Issue/ }))
   assert.deepEqual(view.errors, [])
   await view.unmount()
 })
@@ -1899,7 +1899,7 @@ test('resets and loads when switching to a different repo', async () => {
   assert.ok(row)
   await view.press(row)
   await view.settled()
-  assert.ok(view.find({ text: /opened this issue/ }))
+  assert.ok(view.find({ text: /開啟了這個 Issue/ }))
 
   await view.emit('workspace.changed', {
     context: {
@@ -1912,7 +1912,7 @@ test('resets and loads when switching to a different repo', async () => {
   await view.settled()
 
   assert.equal(requested.at(-1), 'w2')
-  assert.equal(view.find({ text: /opened this issue/ }), null)
+  assert.equal(view.find({ text: /開啟了這個 Issue/ }), null)
   assert.ok(view.find({ text: 'other/repo' }))
   assert.deepEqual(view.errors, [])
   await view.unmount()
@@ -1941,7 +1941,7 @@ test('loads more issues on request', async () => {
   })
   assert.ok(view.find({ text: /Add keyboard shortcuts/ }))
   assert.equal(lastLimit, 20)
-  await view.press({ text: 'Load more' })
+  await view.press({ text: '載入更多' })
   assert.equal(lastLimit, 40)
   assert.ok(view.find({ text: /Another issue/ }))
   assert.deepEqual(view.errors, [])
@@ -1950,7 +1950,7 @@ test('loads more issues on request', async () => {
 
 test('shows the empty state for a repo with no open issues', async () => {
   const view = await mount(panel, { host: makeHost({ snapshot: sampleSnapshot({ issues: [] }) }) })
-  assert.ok(view.find({ type: 'EmptyState', label: 'No open issues' }))
+  assert.ok(view.find({ type: 'EmptyState', label: '沒有開啟中的 Issue' }))
   assert.deepEqual(view.errors, [])
   await view.unmount()
 })
@@ -1960,14 +1960,14 @@ test('shows an actionable error when gh is not signed in', async () => {
     host: makeHost({
       problem: {
         code: 'gh_auth',
-        message: 'GitHub CLI is not signed in.',
+        message: 'GitHub CLI 尚未登入。',
         next: 'Run `gh auth login` in a terminal, then refresh.'
       }
     })
   })
-  const state = view.find({ type: 'EmptyState', label: "Couldn't load issues" })
+  const state = view.find({ type: 'EmptyState', label: '無法載入 Issue' })
   assert.ok(state)
-  assert.match(String(state.props.description), /GitHub CLI is not signed in\./)
+  assert.match(String(state.props.description), /GitHub CLI 尚未登入。/)
   assert.ok(view.find({ text: /gh auth login/ }))
   assert.deepEqual(view.refusals, [])
   await view.unmount()
@@ -1982,7 +1982,7 @@ test('keeps the last list visible when a refresh fails', async () => {
   })
   const callout = view.find({ type: 'Callout' })
   assert.ok(callout)
-  assert.equal(callout.props.title, 'Showing cached issues')
+  assert.equal(callout.props.title, '目前顯示的是快取的 Issue')
   assert.ok(view.find({ text: /Add keyboard shortcuts/ }))
   assert.deepEqual(view.errors, [])
   await view.unmount()

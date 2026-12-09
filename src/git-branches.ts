@@ -24,8 +24,8 @@ function branchProblem(error: unknown): IssuesProblem {
   if (value?.code === 'ENOENT') {
     return {
       code: 'git_missing',
-      message: 'Git was not found.',
-      next: 'Install Git and reopen the form.'
+      message: '找不到 Git。',
+      next: '請安裝 Git 後重新開啟表單。'
     }
   }
   const output = [value?.stderr, value?.message]
@@ -35,8 +35,8 @@ function branchProblem(error: unknown): IssuesProblem {
   const line = output.split(/\r?\n/).map((part) => part.trim()).find(Boolean)
   return {
     code: 'branches_failed',
-    message: line || 'Could not read the branch list.',
-    next: 'Type the base branch instead.'
+    message: line || '無法讀取分支清單。',
+    next: '請改為手動輸入基底分支。'
   }
 }
 

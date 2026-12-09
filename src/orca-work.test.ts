@@ -178,7 +178,7 @@ test('parses linked pull requests from worktree ps', () => {
   )
   assert.equal(requests.get('repo-1::/tmp/issue-42')?.state, 'merged')
   assert.equal(requests.get('repo-1::/tmp/issue-42')?.number, 229)
-  assert.equal(requests.get('repo-1::/tmp/issue-31')?.title, 'Pull request #31')
+  assert.equal(requests.get('repo-1::/tmp/issue-31')?.title, 'PR #31')
   assert.equal(requests.has('repo-1::/tmp/no-pr'), false)
 })
 
@@ -253,10 +253,10 @@ test('turns a refused worktree create into a problem', () => {
   assert.equal(parsed.created, undefined)
   assert.equal(parsed.problem?.code, 'work_start_failed')
   assert.equal(parsed.problem?.message, 'Repository has no commits')
-  assert.match(String(parsed.problem?.next), /worktree logs/)
+  assert.match(String(parsed.problem?.next), /worktree 紀錄/)
 
   const missingRef = parseStartWorkResult(
     JSON.stringify({ ok: false, error: { message: 'fatal: invalid reference: main' } })
   )
-  assert.match(String(missingRef.problem?.next), /no commits|base branch/)
+  assert.match(String(missingRef.problem?.next), /沒有任何提交|基底分支/)
 })
