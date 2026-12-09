@@ -20,6 +20,8 @@ export type GitHubIssue = {
   comments: number
   createdAt: number
   updatedAt: number
+  /** Task-list progress from the body's `- [ ]` / `- [x]` lines; absent when there are none. */
+  checklist?: { done: number; total: number }
 }
 
 export type RepoRef = {
@@ -150,6 +152,22 @@ export type RepoMetaResponse = {
 
 export type IssueActionResult = {
   ok?: true
+  problem?: IssuesProblem
+}
+
+export type TodoStatusName = 'todo' | 'ready' | 'doing' | 'review' | 'done'
+export type TodoPriorityName = 'high' | 'medium' | 'low'
+
+/** The issue's labels and state after a status or priority change. */
+export type IssueLabelsResult = {
+  ok?: true
+  labels?: IssueLabel[]
+  state?: 'open' | 'closed'
+  problem?: IssuesProblem
+}
+
+export type IssueCreateResult = {
+  issue?: GitHubIssue
   problem?: IssuesProblem
 }
 
@@ -330,6 +348,21 @@ declare module 'orca' {
     'issues.setLabel': {
       input: { repo: RepoRef; number: number; name: string; add: boolean }
       output: IssueActionResult
+    }
+    /** Moves an issue to a todo status label; 完成 closes it, leaving 完成 reopens it. */
+    'issues.setStatus': {
+      input: { repo: RepoRef; number: number; status: TodoStatusName }
+      output: IssueLabelsResult
+    }
+    /** Sets or clears the 優先 label. */
+    'issues.setPriority': {
+      input: { repo: RepoRef; number: number; priority: TodoPriorityName | null }
+      output: IssueLabelsResult
+    }
+    /** Creates a todo issue, or a note (an issue labelled 筆記). */
+    'issues.create': {
+      input: { repo: RepoRef; title: string; kind: 'todo' | 'note' }
+      output: IssueCreateResult
     }
     'issues.setMilestone': {
       input: { repo: RepoRef; number: number; milestone: number | null }

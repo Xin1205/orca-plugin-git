@@ -21,6 +21,17 @@ import type {
   RepoMilestone,
   RepoRef
 } from './protocol'
+import {
+  applyLabelPlan,
+  countChecklist,
+  managedLabel,
+  priorityLabelPlan,
+  stateChangeFor,
+  statusLabelPlan,
+  type LabelPlan,
+  type TodoPriority,
+  type TodoStatus
+} from './kanso'
 
 const execute = promisify(execFile)
 const PAGE_SIZE = 20
@@ -249,6 +260,8 @@ export function mapIssue(value: unknown): GitHubIssue | null {
       ? raw.comments
       : 0
 
+  const checklist = countChecklist(text(raw.body))
+
   return {
     number,
     title,
@@ -259,7 +272,8 @@ export function mapIssue(value: unknown): GitHubIssue | null {
     assignees,
     comments,
     createdAt: timestamp(raw.created_at),
-    updatedAt: timestamp(raw.updated_at)
+    updatedAt: timestamp(raw.updated_at),
+    ...(checklist ? { checklist } : {})
   }
 }
 
@@ -850,11 +864,11 @@ async function ghApiWrite(
   method: 'POST' | 'PATCH' | 'DELETE',
   endpoint: string,
   fields: string[] = []
-): Promise<void> {
+): Promise<string> {
   const args = ['api', '--method', method]
   if (host !== 'github.com') args.push('--hostname', host)
   args.push(endpoint, ...fields)
-  await execute(gh, args, {
+  const { stdout } = await execute(gh, args, {
     encoding: 'utf8',
     timeout: WRITE_TIMEOUT_MS,
     maxBuffer: WRITE_MAX_BUFFER,
@@ -867,6 +881,7 @@ async function ghApiWrite(
       CLICOLOR: '0'
     }
   })
+  return stdout
 }
 
 export async function commentOnIssue(repo: RepoRef, number: number, body: string): Promise<void> {
@@ -969,6 +984,142 @@ export async function setIssueMilestone(
     '-F',
     `milestone=${milestone === null ? 'null' : milestone}`
   ])
+}
+
+function repoBase(repo: RepoRef): string {
+  return `repos/${encodeURIComponent(repo.owner)}/${encodeURIComponent(repo.name)}`
+}
+
+function errorOutput(error: unknown): string {
+  const value = error as { stderr?: unknown; stdout?: unknown; message?: unknown }
+  return [value?.stderr, value?.stdout, value?.message]
+    .filter((part): part is string => typeof part === 'string')
+    .join('\n')
+}
+
+// Labels this worker already created or found, so each is created at most once per run.
+const ensuredLabels = new Set<string>()
+
+/** Creates one of the panel's own labels (status, priority, 筆記) with its colour if missing. */
+export async function ensureManagedLabel(repo: RepoRef, name: string): Promise<void> {
+  const info = managedLabel(name)
+  if (!info) return
+  const key = `${repo.host}/${repo.owner}/${repo.name}:${name}`
+  if (ensuredLabels.has(key)) return
+  const gh = await findGh()
+  try {
+    await ghApiWrite(gh, repo.host, 'POST', `${repoBase(repo)}/labels`, [
+      '-f',
+      `name=${name}`,
+      '-f',
+      `color=${info.color}`,
+      '-f',
+      `description=${info.description}`
+    ])
+  } catch (error) {
+    // 422 already_exists: someone (or an earlier run) made it; keep their colour.
+    if (!/already_exists|HTTP 422/i.test(errorOutput(error))) throw error
+  }
+  ensuredLabels.add(key)
+}
+
+export function resetEnsuredLabels(): void {
+  ensuredLabels.clear()
+}
+
+type IssueLabelState = { labels: IssueLabel[]; state: 'open' | 'closed' }
+
+async function fetchIssueLabelState(repo: RepoRef, number: number): Promise<IssueLabelState> {
+  const gh = await findGh()
+  const issue = mapIssue(await ghApi(gh, repo.host, `${repoBase(repo)}/issues/${number}`))
+  if (!issue) throw new Error('GitHub 回傳了非預期的 Issue。')
+  return { labels: issue.labels, state: issue.state }
+}
+
+async function applyLabelPlanOnGitHub(
+  repo: RepoRef,
+  number: number,
+  plan: LabelPlan
+): Promise<void> {
+  const gh = await findGh()
+  const base = `${repoBase(repo)}/issues/${number}/labels`
+  for (const name of plan.add) await ensureManagedLabel(repo, name)
+  if (plan.add.length > 0) {
+    await ghApiWrite(
+      gh,
+      repo.host,
+      'POST',
+      base,
+      plan.add.flatMap((name) => ['-f', `labels[]=${name}`])
+    )
+  }
+  for (const name of plan.remove) {
+    try {
+      await ghApiWrite(gh, repo.host, 'DELETE', `${base}/${encodeURIComponent(name)}`)
+    } catch (error) {
+      // Already gone is the state we wanted.
+      if (!/HTTP 404/i.test(errorOutput(error))) throw error
+    }
+  }
+}
+
+/** Moves an issue to a status label; 完成 closes it as completed, leaving 完成 reopens it. */
+export async function setIssueStatus(
+  repo: RepoRef,
+  number: number,
+  status: TodoStatus
+): Promise<IssueLabelState> {
+  const current = await fetchIssueLabelState(repo, number)
+  const plan = statusLabelPlan(
+    current.labels.map((label) => label.name),
+    status
+  )
+  await applyLabelPlanOnGitHub(repo, number, plan)
+  const change = stateChangeFor(current.state, status)
+  if (change === 'close') await setIssueState(repo, number, 'closed', 'completed')
+  else if (change === 'reopen') await setIssueState(repo, number, 'open')
+  return {
+    labels: applyLabelPlan(current.labels, plan),
+    state: change === 'close' ? 'closed' : change === 'reopen' ? 'open' : current.state
+  }
+}
+
+export async function setIssuePriority(
+  repo: RepoRef,
+  number: number,
+  priority: TodoPriority | null
+): Promise<IssueLabelState> {
+  const current = await fetchIssueLabelState(repo, number)
+  const plan = priorityLabelPlan(
+    current.labels.map((label) => label.name),
+    priority
+  )
+  await applyLabelPlanOnGitHub(repo, number, plan)
+  return { labels: applyLabelPlan(current.labels, plan), state: current.state }
+}
+
+/** Creates an issue (a note carries the 筆記 label) and returns it as the list shows it. */
+export async function createIssue(
+  repo: RepoRef,
+  title: string,
+  labels: string[]
+): Promise<GitHubIssue> {
+  for (const name of labels) await ensureManagedLabel(repo, name)
+  const gh = await findGh()
+  const stdout = await ghApiWrite(gh, repo.host, 'POST', `${repoBase(repo)}/issues`, [
+    '-f',
+    `title=${title}`,
+    ...labels.flatMap((name) => ['-f', `labels[]=${name}`])
+  ])
+  let payload: unknown
+  try {
+    payload = JSON.parse(stdout) as unknown
+  } catch {
+    throw new Error('GitHub 回傳了非預期的回應。')
+  }
+  const issue = mapIssue(payload)
+  if (!issue) throw new Error('GitHub 回傳了非預期的 Issue。')
+  return issue
 }
 
 function firstLine(value: string): string {

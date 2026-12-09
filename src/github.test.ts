@@ -278,3 +278,24 @@ test('turns gh failures into actionable problems', () => {
   assert.equal(problemForGhError({ stderr: 'HTTP 403: API rate limit exceeded' }).code, 'rate_limited')
   assert.equal(problemForGhError({ stderr: 'error connecting to api.github.com' }).code, 'network')
 })
+
+test('maps the body checklist onto list issues', () => {
+  const issue = mapIssue({
+    number: 7,
+    title: 'Checklist',
+    state: 'open',
+    html_url: 'https://github.com/acme/web-app/issues/7',
+    body: '- [x] one\n- [ ] two',
+    labels: [{ name: '狀態：進行中', color: 'e2b84b' }]
+  })
+  assert.deepEqual(issue?.checklist, { done: 1, total: 2 })
+  assert.equal(issue?.labels[0]?.tone, 'warning')
+  const plain = mapIssue({
+    number: 8,
+    title: 'No checklist',
+    state: 'open',
+    html_url: 'https://github.com/acme/web-app/issues/8',
+    body: 'Just text'
+  })
+  assert.equal(plain?.checklist, undefined)
+})

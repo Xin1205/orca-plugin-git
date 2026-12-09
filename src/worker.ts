@@ -3,6 +3,7 @@
 import type { OrcaWorkerApi } from 'orca/worker'
 import {
   commentOnIssue,
+  createIssue,
   deleteIssueComment,
   detectRepo,
   fetchIssueComments,
@@ -13,7 +14,9 @@ import {
   setIssueAssigneeMe,
   setIssueLabel,
   setIssueMilestone,
+  setIssuePriority,
   setIssueState,
+  setIssueStatus,
   updateIssue,
   updateIssueComment,
   type IssueListOptions,
@@ -28,9 +31,11 @@ import {
   startWork
 } from './orca-work'
 import { listBranches } from './git-branches'
+import { isTodoPriority, isTodoStatus, NOTE_LABEL } from './kanso'
 import {
   isIssueFilter,
   type IssueActionResult,
+  type IssueLabelsResult,
   type IssueDetailSnapshot,
   type IssueFilter,
   type IssueSort,
@@ -41,7 +46,7 @@ import {
 } from './protocol'
 
 const CACHE_TTL_MS = 3 * 60_000
-const CACHE_VERSION = 'v9'
+const CACHE_VERSION = 'v10'
 const MAX_COMMENT_LENGTH = 65_536
 let statusTimer: ReturnType<typeof setInterval> | null = null
 const DEFAULT_LIMIT = 20
@@ -299,6 +304,37 @@ async function invalidateDetailCache(
   } catch (error) {
     orca.log(`GitHub Issues: could not clear the detail cache: ${String(error)}`)
   }
+}
+
+/** Drops every cached list of this repo, so the next list request asks GitHub. */
+async function invalidateListCache(orca: OrcaWorkerApi, repo: RepoRef): Promise<void> {
+  const prefix = `${CACHE_VERSION}:issues:${repo.host}/${repo.owner}/${repo.name}:`
+  for (const key of [...listMemory.keys()]) {
+    if (key.startsWith(prefix)) listMemory.delete(key)
+  }
+  try {
+    for (const key of await orca.storage.keys()) {
+      if (key.startsWith(prefix)) await orca.storage.delete(key)
+    }
+  } catch (error) {
+    orca.log(`GitHub Issues: could not clear the list cache: ${String(error)}`)
+  }
+}
+
+type LabelsOutcome = { labels: NonNullable<IssueLabelsResult['labels']>; state: 'open' | 'closed' }
+
+async function runLabelsAction(
+  orca: OrcaWorkerApi,
+  target: { repo: RepoRef; number: number },
+  work: () => Promise<LabelsOutcome>
+): Promise<IssueLabelsResult> {
+  const outcome: { value: LabelsOutcome | null } = { value: null }
+  const action = await runAction(orca, target, async () => {
+    outcome.value = await work()
+    await invalidateListCache(orca, target.repo)
+  })
+  if (action.problem || !outcome.value) return { problem: action.problem }
+  return { ok: true, labels: outcome.value.labels, state: outcome.value.state }
 }
 
 async function runAction(
@@ -712,6 +748,54 @@ export default function activate(orca: OrcaWorkerApi): void {
     if (!name) return invalidAction('請選擇標籤。')
     if (typeof input?.add !== 'boolean') return invalidAction('請選擇要新增或移除標籤。')
     return runAction(orca, target, () => setIssueLabel(target.repo, target.number, name, input.add))
+  })
+
+  orca.panels.handle('issues.setStatus', async (input) => {
+    const target = issueTarget(input)
+    if (!target) return invalidTarget()
+    const status = input?.status
+    if (!isTodoStatus(status)) return invalidAction('請選擇有效的狀態。')
+    return runLabelsAction(orca, target, () => setIssueStatus(target.repo, target.number, status))
+  })
+
+  orca.panels.handle('issues.setPriority', async (input) => {
+    const target = issueTarget(input)
+    if (!target) return invalidTarget()
+    const priority = input?.priority
+    if (priority !== null && !isTodoPriority(priority)) {
+      return invalidAction('請選擇有效的優先度。')
+    }
+    return runLabelsAction(orca, target, () =>
+      setIssuePriority(target.repo, target.number, priority)
+    )
+  })
+
+  orca.panels.handle('issues.create', async (input) => {
+    const repo = input?.repo
+    if (!isRepoRef(repo)) {
+      return {
+        problem: {
+          code: 'invalid_repo',
+          message: '這個儲存庫無效。',
+          next: '請重新整理 Issue 後再試一次。'
+        }
+      }
+    }
+    const title = typeof input?.title === 'string' ? input.title.trim() : ''
+    if (!title) return invalidAction('請先寫下標題。')
+    if (title.length > 256) return invalidAction('標題請控制在 256 字元以內。')
+    if (input?.kind !== 'todo' && input?.kind !== 'note') {
+      return invalidAction('請選擇要新增待辦或筆記。')
+    }
+    try {
+      const issue = await createIssue(repo, title, input.kind === 'note' ? [NOTE_LABEL] : [])
+      await invalidateListCache(orca, repo)
+      return { issue }
+    } catch (error) {
+      const problem = problemForGhError(error)
+      orca.log(`GitHub Issues: create failed: ${problem.code}: ${problem.message}`)
+      return { problem }
+    }
   })
 
   orca.panels.handle('issues.setMilestone', async (input) => {

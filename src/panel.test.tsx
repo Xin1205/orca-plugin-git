@@ -1,6 +1,13 @@
 import { assert, mockHost, mount, test } from 'orca/testing'
 import * as panel from './panel'
-import { sampleComment, sampleDetail, sampleEvent, sampleMeta, sampleSnapshot } from './test-data'
+import {
+  sampleComment,
+  sampleDetail,
+  sampleEvent,
+  sampleIssue,
+  sampleMeta,
+  sampleSnapshot
+} from './test-data'
 import type { IssuesResponse } from './protocol'
 
 const workspace = {
@@ -44,8 +51,9 @@ test('shows the focused repo and its issues', async () => {
   assert.ok(view.find({ text: 'Issue 清單' }))
   assert.ok(view.find({ text: 'acme/web-app' }))
   assert.ok(view.find({ text: /Add keyboard shortcuts/ }))
-  assert.equal(view.find({ text: 'enhancement' }), null)
+  assert.ok(view.find({ type: 'Badge', text: 'enhancement' }))
   assert.ok(view.find({ text: /Sidebar panel flickers/ }))
+  assert.ok(view.find({ text: '3 件完成 1 件・33%' }))
   assert.deepEqual(view.errors, [])
   assert.deepEqual(view.refusals, [])
   await view.unmount()
@@ -1950,6 +1958,7 @@ test('loads more issues on request', async () => {
 
 test('shows the empty state for a repo with no open issues', async () => {
   const view = await mount(panel, { host: makeHost({ snapshot: sampleSnapshot({ issues: [] }) }) })
+  await view.select({ label: 'Issue 狀態' }, 'open')
   assert.ok(view.find({ type: 'EmptyState', label: '沒有開啟中的 Issue' }))
   assert.deepEqual(view.errors, [])
   await view.unmount()
@@ -1985,5 +1994,198 @@ test('keeps the last list visible when a refresh fails', async () => {
   assert.equal(callout.props.title, '目前顯示的是快取的 Issue')
   assert.ok(view.find({ text: /Add keyboard shortcuts/ }))
   assert.deepEqual(view.errors, [])
+  await view.unmount()
+})
+
+function todoSnapshot() {
+  return sampleSnapshot({
+    filter: 'all',
+    issues: [
+      sampleIssue({
+        number: 50,
+        title: 'Write the release notes',
+        labels: [
+          { name: '狀態：進行中', tone: 'warning' },
+          { name: '優先：高', tone: 'danger' },
+          { name: 'docs', tone: 'accent' }
+        ],
+        checklist: { done: 2, total: 3 }
+      }),
+      sampleIssue({ number: 51, title: 'Plan the next sprint', labels: [] }),
+      sampleIssue({
+        number: 52,
+        title: 'Ship the old build',
+        state: 'closed',
+        labels: [{ name: '狀態：完成', tone: 'success' }]
+      }),
+      sampleIssue({
+        number: 60,
+        title: 'Font settings log',
+        labels: [{ name: '筆記', tone: 'warning' }]
+      })
+    ]
+  })
+}
+
+function todoHost(extra: Record<string, unknown> = {}) {
+  return mockHost({
+    results: { 'workspace.readContext': workspace },
+    requests: {
+      'issues.list': { snapshot: todoSnapshot() },
+      'issues.detail': {
+        detail: sampleDetail({
+          issue: {
+            ...todoSnapshot().issues[1]!,
+            body: '- [ ] first\n- [x] second',
+            stateReason: null,
+            milestone: null
+          }
+        })
+      },
+      'workspaces.linked': { workspaces: [] },
+      'agents.installed': { agents: [] },
+      'branches.list': { branches: ['main'], current: 'main' },
+      ...extra
+    }
+  })
+}
+
+test('groups todos by status with priority, checklist and notes', async () => {
+  const view = await mount(panel, { host: todoHost() })
+  assert.ok(view.find({ text: '3 件完成 1 件・33%' }))
+  assert.ok(view.find({ text: '進行中 1' }))
+  assert.ok(view.find({ type: 'Badge', text: '高' }))
+  assert.ok(view.find({ type: 'Badge', text: 'docs' }))
+  assert.equal(view.find({ type: 'Badge', text: '狀態：進行中' }), null)
+  assert.ok(view.find({ text: '✓ 2/3' }))
+  // In-progress work is listed first; the note sits in its own section.
+  const rows = view.findAll({ type: 'ListItem' })
+  assert.match(rows[0]!.text, /Write the release notes/)
+  assert.match(rows[rows.length - 1]!.text, /Font settings log/)
+  assert.ok(view.find({ type: 'Input', label: '新增筆記' }))
+  assert.deepEqual(view.errors, [])
+  assert.deepEqual(view.warnings, [])
+  assert.deepEqual(view.refusals, [])
+  await view.unmount()
+})
+
+test('moves a card to the next board column', async () => {
+  const calls: { number: number; status: string }[] = []
+  const view = await mount(panel, {
+    host: todoHost({
+      'issues.setStatus': (input: { number: number; status: string }) => {
+        calls.push({ number: input.number, status: input.status })
+        return {
+          ok: true,
+          labels: [{ name: '狀態：準備好', tone: 'neutral' }],
+          state: 'open'
+        }
+      }
+    })
+  })
+  await view.select({ label: '檢視方式' }, 'board')
+  const move = view.find({ type: 'Button', text: '準備好 →' })
+  assert.ok(move)
+  await view.press(move)
+  await view.settled()
+  assert.deepEqual(calls, [{ number: 51, status: 'ready' }])
+  assert.ok(view.find({ text: '準備好 1' }))
+  assert.ok(view.find({ text: '待辦 0' }))
+  assert.deepEqual(view.errors, [])
+  assert.deepEqual(view.warnings, [])
+  assert.deepEqual(view.refusals, [])
+  await view.unmount()
+})
+
+test('sets status and priority from the issue detail', async () => {
+  const statuses: string[] = []
+  const priorities: (string | null)[] = []
+  const view = await mount(panel, {
+    host: todoHost({
+      'issues.setStatus': (input: { status: string }) => {
+        statuses.push(input.status)
+        return { ok: true, labels: [{ name: '狀態：完成', tone: 'success' }], state: 'closed' }
+      },
+      'issues.setPriority': (input: { priority: string | null }) => {
+        priorities.push(input.priority)
+        return {
+          ok: true,
+          labels: [
+            { name: '狀態：完成', tone: 'success' },
+            { name: '優先：中', tone: 'warning' }
+          ],
+          state: 'closed'
+        }
+      }
+    })
+  })
+  const row = view.find({ type: 'ListItem', text: /Plan the next sprint/ })
+  assert.ok(row)
+  await view.press(row)
+  await view.settled()
+  assert.ok(view.find({ text: '檢查清單 ✓ 1/2' }))
+  await view.press({ type: 'Button', text: '完成' })
+  await view.settled()
+  assert.deepEqual(statuses, ['done'])
+  assert.ok(view.find({ type: 'Badge', text: '已關閉' }))
+  await view.press({ type: 'Button', text: '中' })
+  await view.settled()
+  assert.deepEqual(priorities, ['medium'])
+  assert.ok(view.find({ type: 'Badge', text: '優先：中' }))
+  await view.press({ text: '← 返回' })
+  // The list shows the change before GitHub's search index catches up.
+  assert.ok(view.find({ text: '完成 2' }))
+  assert.deepEqual(view.errors, [])
+  assert.deepEqual(view.refusals, [])
+  await view.unmount()
+})
+
+test('adds a todo and a note as GitHub issues', async () => {
+  const created: { title: string; kind: string }[] = []
+  const view = await mount(panel, {
+    host: todoHost({
+      'issues.create': (input: { title: string; kind: 'todo' | 'note' }) => {
+        created.push({ title: input.title, kind: input.kind })
+        return {
+          issue: sampleIssue({
+            number: 70 + created.length,
+            title: input.title,
+            labels: input.kind === 'note' ? [{ name: '筆記', tone: 'warning' }] : []
+          })
+        }
+      }
+    })
+  })
+  await view.type({ type: 'Input', label: '新增待辦' }, 'Buy a new keyboard', { submit: true })
+  await view.settled()
+  await view.type({ type: 'Input', label: '新增筆記' }, 'Meeting notes', { submit: true })
+  await view.settled()
+  assert.deepEqual(created, [
+    { title: 'Buy a new keyboard', kind: 'todo' },
+    { title: 'Meeting notes', kind: 'note' }
+  ])
+  assert.ok(view.find({ type: 'ListItem', text: /Buy a new keyboard/ }))
+  assert.ok(view.find({ type: 'ListItem', text: /Meeting notes/ }))
+  assert.ok(view.find({ text: '4 件完成 1 件・25%' }))
+  assert.deepEqual(view.errors, [])
+  assert.deepEqual(view.refusals, [])
+  await view.unmount()
+})
+
+test('shows why a status change failed', async () => {
+  const view = await mount(panel, {
+    host: todoHost({
+      'issues.setStatus': {
+        problem: { code: 'gh_auth', message: 'GitHub CLI 尚未登入。' }
+      }
+    })
+  })
+  await view.select({ label: '檢視方式' }, 'board')
+  await view.press({ type: 'Button', text: '準備好 →' })
+  await view.settled()
+  const callout = view.find({ type: 'Callout' })
+  assert.ok(callout)
+  assert.equal(callout.props.title, '無法更新狀態或優先度')
+  assert.ok(view.find({ text: '待辦 1' }))
   await view.unmount()
 })

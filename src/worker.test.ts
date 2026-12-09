@@ -138,3 +138,35 @@ test('rejects an invalid start work request', async () => {
   assert.deepEqual(worker.refusals, [])
   await worker.deactivate()
 })
+
+test('rejects invalid todo status, priority and create requests', async () => {
+  const host = mockHost()
+  const worker = await mountWorker(main, { host })
+  const repo = { host: 'github.com', owner: 'acme', name: 'web-app' }
+  const status = await worker.request('issues.setStatus', {
+    repo,
+    number: 1,
+    status: 'finished' as never
+  })
+  assert.equal(status.problem?.code, 'invalid_action')
+  const badTarget = await worker.request('issues.setStatus', { repo, number: 0, status: 'done' })
+  assert.equal(badTarget.problem?.code, 'invalid_issue')
+  const priority = await worker.request('issues.setPriority', {
+    repo,
+    number: 1,
+    priority: 'urgent' as never
+  })
+  assert.equal(priority.problem?.code, 'invalid_action')
+  const empty = await worker.request('issues.create', { repo, title: '   ', kind: 'todo' })
+  assert.equal(empty.problem?.code, 'invalid_action')
+  const kind = await worker.request('issues.create', { repo, title: 'x', kind: 'other' as never })
+  assert.equal(kind.problem?.code, 'invalid_action')
+  const badRepo = await worker.request('issues.create', {
+    repo: { host: 'github.com', owner: 'a b', name: 'c' },
+    title: 'x',
+    kind: 'todo'
+  })
+  assert.equal(badRepo.problem?.code, 'invalid_repo')
+  assert.deepEqual(worker.refusals, [])
+  await worker.deactivate()
+})

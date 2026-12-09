@@ -33,6 +33,7 @@ import {
   Tabs,
   Text,
   Textarea,
+  update,
   type PanelContext
 } from 'orca'
 import {
@@ -60,6 +61,27 @@ import {
   type WorktreeInfo
 } from './protocol'
 import { DEFAULT_PROMPT_CLOSING, issuePrompt } from './prompt'
+import {
+  countChecklist,
+  groupByStatus,
+  isNote,
+  LIST_GROUP_ORDER,
+  neighbourStatuses,
+  otherLabels,
+  PRIORITY_INFO,
+  PRIORITY_ORDER,
+  priorityOf,
+  progressSegments,
+  PROGRESS_ORDER,
+  STATUS_INFO,
+  STATUS_ORDER,
+  statusOf,
+  summarizeProgress,
+  withPriority,
+  withStatus,
+  type TodoPriority,
+  type TodoStatus
+} from './kanso'
 
 const FILTER_LABEL: Record<string, string> = { open: '開啟中', closed: '已關閉', all: '全部' }
 const DEFAULT_LIMIT = 20
@@ -71,7 +93,12 @@ const snapshot = atom<IssuesSnapshot | null>(null)
 const problem = atom<IssuesProblem | null>(null)
 const loading = atom(false)
 const activeWorkspace = atom<string | null>(null)
-const filter = atom<IssueFilter>('filter', 'open', { persist: 'plugin' })
+// Todo view: 全部 by default so 完成 (closed) issues count in the progress bar.
+const filter = atom<IssueFilter>('filter', 'all', {
+  persist: 'plugin',
+  version: 2,
+  migrate: () => 'all'
+})
 const limit = atom(DEFAULT_LIMIT)
 const searchDraft = atom('')
 const searchQuery = atom('')
@@ -156,6 +183,22 @@ const repoMeta = atom<RepoMeta | null>(null)
 const metaLoading = atom(false)
 const metaProblem = atom<IssuesProblem | null>(null)
 
+// Todo layer: status/priority labels, list/board view, quick add and notes.
+const viewMode = atom<'list' | 'board'>('view-mode', 'list', { persist: 'plugin' })
+const newTodoDraft = atom('')
+const newNoteDraft = atom('')
+const createBusy = atom<'todo' | 'note' | null>(null)
+const createProblem = atom<IssuesProblem | null>(null)
+const moveBusy = atom<number | null>(null)
+const moveProblem = atom<IssuesProblem | null>(null)
+/**
+ * Changes made from this panel, shown on top of list snapshots fetched before GitHub's search
+ * index caught up (search lags writes by a few seconds).
+ */
+type IssuePatch = { repo: string; issue: GitHubIssue; at: number; created: boolean }
+const issuePatches = atom<IssuePatch[]>([])
+const SEARCH_LAG_MS = 60_000
+
 // The panel process stays alive while the panel is open; these make tab and back navigation
 // instant. The worker's storage cache carries the same data across panel restarts.
 const listCache = new Map<string, IssuesSnapshot>()
@@ -211,6 +254,179 @@ function detailKey(repo: RepoRef, number: number): string {
 
 function repoIdentity(repo: RepoRef | null | undefined): string | null {
   return repo ? `${repo.host}/${repo.owner}/${repo.name}` : null
+}
+
+function recordPatch(repo: RepoRef, issue: GitHubIssue, created: boolean): void {
+  const key = repoIdentity(repo)
+  if (!key) return
+  const now = Date.now()
+  update(issuePatches, (patches) => [
+    ...patches.filter(
+      (patch) =>
+        now - patch.at < 5 * SEARCH_LAG_MS &&
+        !(patch.repo === key && patch.issue.number === issue.number)
+    ),
+    {
+      repo: key,
+      issue,
+      at: now,
+      created: created || patches.some(
+        (patch) => patch.repo === key && patch.issue.number === issue.number && patch.created
+      )
+    }
+  ])
+}
+
+function hasListQuery(): boolean {
+  return Boolean(
+    read(searchQuery).trim() ||
+      read(assignedToMe) ||
+      read(createdByMe) ||
+      read(labelFilter) ||
+      read(assigneeFilter) ||
+      read(milestoneFilter)
+  )
+}
+
+/** The snapshot's issues with this panel's recent changes laid over them. */
+function patchedIssues(current: IssuesSnapshot): GitHubIssue[] {
+  const key = repoIdentity(current.repo)
+  const live = read(issuePatches).filter(
+    (patch) => patch.repo === key && current.fetchedAt < patch.at + SEARCH_LAG_MS
+  )
+  if (live.length === 0) return current.issues
+  const byNumber = new Map(live.map((patch) => [patch.issue.number, patch]))
+  const matches = (issue: GitHubIssue) =>
+    current.filter === 'all' || issue.state === current.filter
+  const present = new Set(current.issues.map((issue) => issue.number))
+  const issues = current.issues.flatMap((issue) => {
+    const patch = byNumber.get(issue.number)
+    if (!patch) return [issue]
+    const next = { ...issue, labels: patch.issue.labels, state: patch.issue.state }
+    return matches(next) ? [next] : []
+  })
+  const created = hasListQuery()
+    ? []
+    : live
+        .filter((patch) => patch.created && !present.has(patch.issue.number))
+        .map((patch) => patch.issue)
+        .filter(matches)
+        .reverse()
+  return [...created, ...issues]
+}
+
+/** Shows a status/priority change everywhere the issue is on screen. */
+function applyIssueChange(repo: RepoRef, next: GitHubIssue): void {
+  recordPatch(repo, next, false)
+  detailCache.delete(detailKey(repo, next.number))
+  const shown = read(selected)
+  if (shown?.number === next.number) {
+    set(selected, { ...shown, labels: next.labels, state: next.state })
+    updateDetailSnapshot((value) => ({
+      ...value,
+      issue: {
+        ...value.issue,
+        labels: next.labels,
+        state: next.state,
+        stateReason:
+          next.state === value.issue.state
+            ? value.issue.stateReason
+            : next.state === 'closed'
+              ? 'completed'
+              : null
+      }
+    }))
+  }
+}
+
+async function changeIssueStatus(issue: GitHubIssue, status: TodoStatus): Promise<void> {
+  const current = read(snapshot)
+  if (!current || read(moveBusy) !== null || statusOf(issue) === status) return
+  const repo = current.repo
+  set(moveBusy, issue.number)
+  set(moveProblem, null)
+  try {
+    const result = await plugin.request(
+      'issues.setStatus',
+      { repo, number: issue.number, status },
+      { timeoutMs: 60_000 }
+    )
+    if (result.problem) {
+      set(moveProblem, result.problem)
+      return
+    }
+    const expected = withStatus(issue, status)
+    applyIssueChange(repo, {
+      ...issue,
+      labels: result.labels ?? expected.labels,
+      state: result.state ?? expected.state
+    })
+  } catch (error) {
+    set(moveProblem, requestProblem(error))
+  } finally {
+    set(moveBusy, null)
+  }
+}
+
+async function changeIssuePriority(
+  issue: GitHubIssue,
+  priority: TodoPriority | null
+): Promise<void> {
+  const current = read(snapshot)
+  if (!current || read(moveBusy) !== null || priorityOf(issue) === priority) return
+  const repo = current.repo
+  set(moveBusy, issue.number)
+  set(moveProblem, null)
+  try {
+    const result = await plugin.request(
+      'issues.setPriority',
+      { repo, number: issue.number, priority },
+      { timeoutMs: 60_000 }
+    )
+    if (result.problem) {
+      set(moveProblem, result.problem)
+      return
+    }
+    applyIssueChange(repo, {
+      ...issue,
+      labels: result.labels ?? withPriority(issue, priority).labels,
+      state: result.state ?? issue.state
+    })
+  } catch (error) {
+    set(moveProblem, requestProblem(error))
+  } finally {
+    set(moveBusy, null)
+  }
+}
+
+async function createItem(kind: 'todo' | 'note'): Promise<void> {
+  const current = read(snapshot)
+  if (!current || read(createBusy) !== null) return
+  const draft = kind === 'note' ? newNoteDraft : newTodoDraft
+  const title = read(draft).trim()
+  if (!title) return
+  set(createBusy, kind)
+  set(createProblem, null)
+  try {
+    const result = await plugin.request(
+      'issues.create',
+      { repo: current.repo, title, kind },
+      { timeoutMs: 60_000 }
+    )
+    if (result.problem || !result.issue) {
+      set(
+        createProblem,
+        result.problem ?? { code: 'create', message: '無法建立 Issue。', next: '請再試一次。' }
+      )
+      return
+    }
+    set(draft, '')
+    recordPatch(current.repo, result.issue, true)
+  } catch (error) {
+    set(createProblem, requestProblem(error))
+  } finally {
+    set(createBusy, null)
+  }
 }
 
 function isCurrentWorkspace(workspace: LinkedWorkspace): boolean {
@@ -1069,6 +1285,10 @@ function noteVisibility(visible: boolean): void {
 function applyDifferentRepo(next: string | null): void {
   clearDetail()
   resetRepoFilters()
+  set(newTodoDraft, '')
+  set(newNoteDraft, '')
+  set(createProblem, null)
+  set(moveProblem, null)
   set(linkedWorkspaces, null)
   set(workspaceProblem, null)
   linkedLoadedAt = 0
@@ -1150,7 +1370,11 @@ export function setup(ctx: PanelContext): void {
   set(repoMeta, null)
   set(metaProblem, null)
   set(workspaceFilter, '')
-  if (!isIssueFilter(read(filter))) set(filter, 'open')
+  if (!isIssueFilter(read(filter))) set(filter, 'all')
+  set(createBusy, null)
+  set(createProblem, null)
+  set(moveBusy, null)
+  set(moveProblem, null)
 
   ctx.subscriptions.push(
     on('workspace.changed', ({ context }) => {
@@ -1453,6 +1677,346 @@ function workspaceStatus(workspace: LinkedWorkspace): WorkspaceStatus {
   }
 }
 
+function StatusDot({ status }: { status: TodoStatus }) {
+  return (
+    <Box width={8} height={8} radius="full" background={STATUS_INFO[status].fill} shrink={false} />
+  )
+}
+
+function StatusRing({ status }: { status: TodoStatus }) {
+  const info = STATUS_INFO[status]
+  return (
+    <Box
+      width={14}
+      height={14}
+      radius="full"
+      border={status === 'todo' ? true : info.tone}
+      background={status === 'done' ? 'success' : 'none'}
+      shrink={false}
+    />
+  )
+}
+
+/** Priority, other labels and checklist progress, as in a Todo Kanso row. */
+function IssueChips({ issue, maxLabels = 3 }: { issue: GitHubIssue; maxLabels?: number }) {
+  const priority = priorityOf(issue)
+  const labels = otherLabels(issue.labels)
+  const shown = labels.slice(0, maxLabels)
+  if (!priority && shown.length === 0 && !issue.checklist) return null
+  return (
+    <Row gap="xs" align="center" wrap>
+      {priority && (
+        <Badge tone={PRIORITY_INFO[priority].tone}>{PRIORITY_INFO[priority].name}</Badge>
+      )}
+      {shown.map((label) => (
+        <Badge key={label.name} tone={label.tone}>
+          {label.name}
+        </Badge>
+      ))}
+      {labels.length > shown.length && (
+        <Text muted size="xs">
+          {`+${labels.length - shown.length}`}
+        </Text>
+      )}
+      {issue.checklist && (
+        <Text
+          muted={issue.checklist.done < issue.checklist.total}
+          tone={issue.checklist.done === issue.checklist.total ? 'success' : undefined}
+          size="xs"
+        >
+          {`✓ ${issue.checklist.done}/${issue.checklist.total}`}
+        </Text>
+      )}
+    </Row>
+  )
+}
+
+function ProgressSummary({ issues }: { issues: GitHubIssue[] }) {
+  const progress = summarizeProgress(issues)
+  if (progress.total === 0) return null
+  const segments = progressSegments(progress)
+  return (
+    <Stack gap="xs">
+      <Box direction="row" gap="xs" height={6} width="100%">
+        {segments.map((segment) => (
+          <Box
+            key={segment.status}
+            width={`${segment.percent}%`}
+            height={6}
+            radius="full"
+            background={STATUS_INFO[segment.status].fill}
+          />
+        ))}
+      </Box>
+      <Row justify="between" align="center" gap="sm" wrap>
+        <Text muted size="xs">
+          {`${progress.total} 件完成 ${progress.done} 件・${progress.percent}%`}
+        </Text>
+        <Row gap="sm" align="center" wrap>
+          {PROGRESS_ORDER.map((status) => (
+            <Row key={status} gap="xs" align="center">
+              <StatusDot status={status} />
+              <Text muted size="xs">
+                {`${STATUS_INFO[status].name} ${progress.counts[status]}`}
+              </Text>
+            </Row>
+          ))}
+        </Row>
+      </Row>
+    </Stack>
+  )
+}
+
+function TodoProblems() {
+  const currentCreateProblem = read(createProblem)
+  const currentMoveProblem = read(moveProblem)
+  return (
+    <>
+      {currentCreateProblem && (
+        <Callout tone="danger" title="無法建立">
+          <Stack gap="xs">
+            <Text size="xs">{currentCreateProblem.message}</Text>
+            <Row justify="end">
+              <Button variant="ghost" size="xs" onPress={() => set(createProblem, null)}>
+                知道了
+              </Button>
+            </Row>
+          </Stack>
+        </Callout>
+      )}
+      {currentMoveProblem && (
+        <Callout tone="danger" title="無法更新狀態或優先度">
+          <Stack gap="xs">
+            <Text size="xs">{currentMoveProblem.message}</Text>
+            <Row justify="end">
+              <Button variant="ghost" size="xs" onPress={() => set(moveProblem, null)}>
+                知道了
+              </Button>
+            </Row>
+          </Stack>
+        </Callout>
+      )}
+    </>
+  )
+}
+
+function StatusGroupHeader({ status, count }: { status: TodoStatus; count: number }) {
+  return (
+    <Row gap="xs" align="center">
+      <StatusDot status={status} />
+      <Text size="xs" weight="semibold">
+        {STATUS_INFO[status].name}
+      </Text>
+      <Text muted size="xs">
+        {count}
+      </Text>
+    </Row>
+  )
+}
+
+function BoardCard({ issue, status }: { issue: GitHubIssue; status: TodoStatus }) {
+  const { previous, next } = neighbourStatuses(status)
+  const busy = read(moveBusy) !== null
+  return (
+    <Box border radius="md" padding="sm" background="card" gap="xs">
+      <List label={`Issue #${issue.number}`}>
+        <ListItem onPress={() => showDetail(issue)}>
+          <Stack gap="xs">
+            <Text size="xs" weight="semibold" muted={status === 'done'}>
+              {issue.title}
+            </Text>
+            <IssueChips issue={issue} maxLabels={2} />
+            <Text muted size="xs">
+              #{issue.number}
+            </Text>
+          </Stack>
+        </ListItem>
+      </List>
+      <Row justify="between" align="center" gap="xs">
+        {previous ? (
+          <Button
+            variant="ghost"
+            size="xs"
+            disabled={busy}
+            tooltip={`把 #${issue.number} 移到「${STATUS_INFO[previous].name}」`}
+            onPress={() => void changeIssueStatus(issue, previous)}
+          >
+            {`← ${STATUS_INFO[previous].name}`}
+          </Button>
+        ) : (
+          <Box />
+        )}
+        {read(moveBusy) === issue.number && <Spinner label="正在移動" labelHidden />}
+        {next && (
+          <Button
+            variant="ghost"
+            size="xs"
+            disabled={busy}
+            tooltip={`把 #${issue.number} 移到「${STATUS_INFO[next].name}」`}
+            onPress={() => void changeIssueStatus(issue, next)}
+          >
+            {`${STATUS_INFO[next].name} →`}
+          </Button>
+        )}
+      </Row>
+    </Box>
+  )
+}
+
+/** Five columns; scrolls sideways when the sidebar is narrower than the board. */
+function BoardView({ issues }: { issues: GitHubIssue[] }) {
+  const groups = groupByStatus(issues)
+  return (
+    <Box direction="row" gap="sm" scroll="x" align="start">
+      {STATUS_ORDER.map((status) => (
+        <Box
+          key={status}
+          width={208}
+          shrink={false}
+          background="muted"
+          radius="md"
+          padding="sm"
+          gap="sm"
+        >
+          <StatusGroupHeader status={status} count={groups[status].length} />
+          {groups[status].length === 0 ? (
+            <Text muted size="xs">
+              沒有項目
+            </Text>
+          ) : (
+            groups[status].map((issue) => (
+              <BoardCard key={issue.number} issue={issue} status={status} />
+            ))
+          )}
+        </Box>
+      ))}
+    </Box>
+  )
+}
+
+function NotesSection({ notes, canCreate }: { notes: GitHubIssue[]; canCreate: boolean }) {
+  const draft = read(newNoteDraft)
+  const creating = read(createBusy) === 'note'
+  return (
+    <Stack gap="sm">
+      <Separator />
+      <Row justify="between" align="center">
+        <Row gap="xs" align="center">
+          <Text size="xs" weight="semibold">
+            筆記
+          </Text>
+          <Text muted size="xs">
+            {notes.length}
+          </Text>
+        </Row>
+        {creating && (
+          <Box width={24} height={24} align="center" justify="center" shrink={false}>
+            <Spinner label="正在建立筆記" labelHidden />
+          </Box>
+        )}
+      </Row>
+      <Input
+        label="新增筆記"
+        labelHidden
+        placeholder="＋ 新增筆記（按 Enter 在 GitHub 建立）"
+        value={draft}
+        disabled={!canCreate || creating}
+        maxLength={256}
+        onChange={(value) => set(newNoteDraft, value)}
+        onSubmit={() => void createItem('note')}
+      />
+      {notes.length === 0 ? (
+        <Text muted size="xs">
+          筆記是帶「筆記」標籤的 Issue，不算進待辦進度。
+        </Text>
+      ) : (
+        <List label="筆記">
+          {notes.map((note) => (
+            <ListItem key={note.number} onPress={() => showDetail(note)}>
+              <Stack gap="xs">
+                <Text size="xs" weight="medium" muted={note.state === 'closed'}>
+                  {note.title}
+                </Text>
+                <Text muted size="xs">
+                  #{note.number} · 建立於 <RelativeTime at={note.createdAt} />
+                </Text>
+              </Stack>
+            </ListItem>
+          ))}
+        </List>
+      )}
+    </Stack>
+  )
+}
+
+/** Kanso-style status and priority pills for the issue detail view. */
+function TodoControls({ issue, disabled }: { issue: GitHubIssue; disabled: boolean }) {
+  if (isNote(issue)) {
+    return (
+      <Text muted size="xs">
+        這是筆記（帶「筆記」標籤），不算進待辦進度。
+      </Text>
+    )
+  }
+  const status = statusOf(issue)
+  const priority = priorityOf(issue)
+  const busy = read(moveBusy) !== null
+  return (
+    <Stack gap="xs">
+      <Row gap="xs" align="center" wrap>
+        <Text muted size="xs">
+          狀態
+        </Text>
+        {STATUS_ORDER.map((option) => (
+          <Button
+            key={option}
+            variant={option === status ? 'solid' : 'outline'}
+            tone={STATUS_INFO[option].tone}
+            size="xs"
+            disabled={disabled || busy}
+            tooltip={
+              option === 'done'
+                ? '設為完成，並關閉這個 Issue'
+                : status === 'done'
+                  ? `設為「${STATUS_INFO[option].name}」，並重新開啟這個 Issue`
+                  : `設為「${STATUS_INFO[option].name}」`
+            }
+            onPress={() => void changeIssueStatus(issue, option)}
+          >
+            {STATUS_INFO[option].name}
+          </Button>
+        ))}
+        {read(moveBusy) === issue.number && <Spinner label="正在更新" labelHidden />}
+      </Row>
+      <Row gap="xs" align="center" wrap>
+        <Text muted size="xs">
+          優先
+        </Text>
+        <Button
+          variant={priority === null ? 'solid' : 'outline'}
+          size="xs"
+          disabled={disabled || busy}
+          onPress={() => void changeIssuePriority(issue, null)}
+        >
+          未定
+        </Button>
+        {PRIORITY_ORDER.map((option) => (
+          <Button
+            key={option}
+            variant={option === priority ? 'solid' : 'outline'}
+            tone={PRIORITY_INFO[option].tone}
+            size="xs"
+            disabled={disabled || busy}
+            onPress={() => void changeIssuePriority(issue, option)}
+          >
+            {PRIORITY_INFO[option].name}
+          </Button>
+        ))}
+      </Row>
+    </Stack>
+  )
+}
+
 function IssueRow({
   issue,
   last,
@@ -1488,33 +2052,35 @@ function IssueRow({
   const statusLabelText = mergedPr
     ? `在 GitHub 開啟已合併的 PR #${mergedPr.number}`
     : `開啟 Issue #${issue.number} 的工作區`
+  const todoStatus = statusOf(issue)
   return (
     <Stack gap="sm">
       <Row gap="xs" align="center">
         <Box grow>
           <List label={`Issue #${issue.number}`}>
-            <ListItem
-              icon={issue.state === 'closed' ? 'check' : 'info'}
-              onPress={() => showDetail(issue)}
-            >
-              <Stack gap="xs">
-                <Text size="xs" weight="semibold">
-                  {issue.title}
-                </Text>
-                <Row gap="xs" align="center" wrap>
-                  <Text muted size="xs">
-                    #{issue.number} {issue.author ?? '未知'}{' '}
-                    {issue.state === 'closed' ? '關閉於' : '開啟於'}{' '}
-                    <RelativeTime at={issue.state === 'closed' ? issue.updatedAt : issue.createdAt} />
+            <ListItem onPress={() => showDetail(issue)}>
+              <Row gap="sm" align="start">
+                <StatusRing status={todoStatus} />
+                <Stack gap="xs">
+                  <Text size="xs" weight="semibold" muted={todoStatus === 'done'}>
+                    {issue.title}
                   </Text>
-                  {issue.comments > 0 && (
+                  <IssueChips issue={issue} />
+                  <Row gap="xs" align="center" wrap>
                     <Text muted size="xs">
-                      · {issue.comments} 則留言
+                      #{issue.number} {issue.author ?? '未知'}{' '}
+                      {issue.state === 'closed' ? '關閉於' : '開啟於'}{' '}
+                      <RelativeTime at={issue.state === 'closed' ? issue.updatedAt : issue.createdAt} />
                     </Text>
-                  )}
-                  {primary && <Badge tone={statusTone}>{statusLabel}</Badge>}
-                </Row>
-              </Stack>
+                    {issue.comments > 0 && (
+                      <Text muted size="xs">
+                        · {issue.comments} 則留言
+                      </Text>
+                    )}
+                    {primary && <Badge tone={statusTone}>{statusLabel}</Badge>}
+                  </Row>
+                </Stack>
+              </Row>
             </ListItem>
           </List>
         </Box>
@@ -1589,7 +2155,10 @@ function IssueListView() {
     rows.push(workspace)
     linkedByIssue.set(workspace.issueNumber, rows)
   }
-  const visibleIssues = (current?.issues ?? []).filter((issue) => {
+  const currentView = read(viewMode)
+  const currentTodoDraft = read(newTodoDraft)
+  const creatingTodo = read(createBusy) === 'todo'
+  const visibleIssues = (current ? patchedIssues(current) : []).filter((issue) => {
     const workspaces = linkedByIssue.get(issue.number) ?? []
     switch (currentWorkspaceFilter) {
       case 'has':
@@ -1611,6 +2180,9 @@ function IssueListView() {
         return true
     }
   })
+  const todoIssues = visibleIssues.filter((issue) => !isNote(issue))
+  const noteIssues = visibleIssues.filter((issue) => isNote(issue))
+  const todoGroups = groupByStatus(todoIssues)
   const count = visibleIssues.length
   const hasMore = current?.hasMore === true
   const countLabel =
@@ -1675,6 +2247,8 @@ function IssueListView() {
           )}
         </Row>
       </Row>
+
+      <ProgressSummary issues={todoIssues} />
 
       <BrowserProblem />
       <WorkspaceProblem />
@@ -1834,6 +2408,37 @@ function IssueListView() {
         </Box>
       )}
 
+      <Row gap="xs" align="center">
+        <Box grow>
+          <Tabs
+            label="檢視方式"
+            value={currentView}
+            onChange={(value) => set(viewMode, value === 'board' ? 'board' : 'list')}
+          >
+            <Tab value="list" label="清單" />
+            <Tab value="board" label="看板" />
+          </Tabs>
+        </Box>
+        {creatingTodo && (
+          <Box width={24} height={24} align="center" justify="center" shrink={false}>
+            <Spinner label="正在建立待辦" labelHidden />
+          </Box>
+        )}
+      </Row>
+
+      <Input
+        label="新增待辦"
+        labelHidden
+        placeholder="＋ 新增待辦（按 Enter 在 GitHub 建立 Issue）"
+        value={currentTodoDraft}
+        disabled={!current || creatingTodo}
+        maxLength={256}
+        onChange={(value) => set(newTodoDraft, value)}
+        onSubmit={() => void createItem('todo')}
+      />
+
+      <TodoProblems />
+
       {currentProblem && current && (
         <Callout tone="warning" title="目前顯示的是快取的 Issue">
           <Text size="xs">{currentProblem.message}</Text>
@@ -1901,15 +2506,26 @@ function IssueListView() {
           </EmptyState>
         )}
 
-      {current && visibleIssues.length > 0 && (
-        <Stack gap="none">
-          {visibleIssues.map((issue, index) => (
-            <IssueRow
-              key={issue.number}
-              issue={issue}
-              last={index === visibleIssues.length - 1}
-              workspaces={linkedByIssue.get(issue.number) ?? []}
-            />
+      {current && todoIssues.length > 0 && currentView === 'board' && (
+        <BoardView issues={todoIssues} />
+      )}
+
+      {current && todoIssues.length > 0 && currentView === 'list' && (
+        <Stack gap="md">
+          {LIST_GROUP_ORDER.filter((status) => todoGroups[status].length > 0).map((status) => (
+            <Stack key={status} gap="xs">
+              <StatusGroupHeader status={status} count={todoGroups[status].length} />
+              <Stack gap="none">
+                {todoGroups[status].map((issue, index) => (
+                  <IssueRow
+                    key={issue.number}
+                    issue={issue}
+                    last={index === todoGroups[status].length - 1}
+                    workspaces={linkedByIssue.get(issue.number) ?? []}
+                  />
+                ))}
+              </Stack>
+            </Stack>
           ))}
         </Stack>
       )}
@@ -1930,6 +2546,8 @@ function IssueListView() {
           )}
         </Row>
       )}
+
+      {current && <NotesSection notes={noteIssues} canCreate={Boolean(current)} />}
     </Stack>
   )
 }
@@ -2582,6 +3200,9 @@ function IssueDetailView({ issue: selectedIssue }: { issue: GitHubIssue }) {
     (workspace) => workspace.issueNumber === issue.number
   )
   const milestone = currentDetail?.issue.milestone ?? null
+  const detailChecklist = currentDetail
+    ? countChecklist(currentDetail.issue.body)
+    : (issue.checklist ?? null)
   const visibleLabels = issue.labels.slice(0, 8)
   const hiddenLabels = issue.labels.length - visibleLabels.length
   const repo = current?.repo
@@ -3118,6 +3739,11 @@ function IssueDetailView({ issue: selectedIssue }: { issue: GitHubIssue }) {
                 )}
               </Row>
             )}
+            {detailChecklist && (
+              <Text muted size="xs">
+                {`檢查清單 ✓ ${detailChecklist.done}/${detailChecklist.total}`}
+              </Text>
+            )}
           </Stack>
         </Box>
         <Button
@@ -3130,6 +3756,9 @@ function IssueDetailView({ issue: selectedIssue }: { issue: GitHubIssue }) {
           分流 {currentTriageOpen ? '▴' : '▾'}
         </Button>
       </Row>
+
+      <TodoControls issue={issue} disabled={!currentDetail || updating} />
+      <TodoProblems />
 
       {currentEditOpen && (
         <EditIssueForm
