@@ -1802,7 +1802,7 @@ function TodoProblems() {
               </Text>
             )}
             <Row justify="end">
-              <Button variant="ghost" size="xs" onPress={() => set(boardProblem, null)}>
+              <Button variant="outline" size="xs" onPress={() => set(boardProblem, null)}>
                 知道了
               </Button>
             </Row>
@@ -1814,7 +1814,7 @@ function TodoProblems() {
           <Stack gap="xs">
             <Text size="xs">{currentCreateProblem.message}</Text>
             <Row justify="end">
-              <Button variant="ghost" size="xs" onPress={() => set(createProblem, null)}>
+              <Button variant="outline" size="xs" onPress={() => set(createProblem, null)}>
                 知道了
               </Button>
             </Row>
@@ -1826,7 +1826,7 @@ function TodoProblems() {
           <Stack gap="xs">
             <Text size="xs">{currentMoveProblem.message}</Text>
             <Row justify="end">
-              <Button variant="ghost" size="xs" onPress={() => set(moveProblem, null)}>
+              <Button variant="outline" size="xs" onPress={() => set(moveProblem, null)}>
                 知道了
               </Button>
             </Row>
@@ -2047,7 +2047,7 @@ function IssueRow({
             label={statusLabelText}
             tooltip={statusTooltip}
             size="xs"
-            variant="ghost"
+            variant="outline"
             tone={statusTone}
             onPress={() =>
               mergedPr ? openIssue(mergedPr.url) : openWorkspace(primary)
@@ -2059,7 +2059,7 @@ function IssueRow({
           label={`在 GitHub 開啟 Issue #${issue.number}`}
           tooltip="在 GitHub 開啟"
           size="xs"
-          variant="ghost"
+          variant="outline"
           onPress={() => openIssue(issue.url)}
         />
       </Row>
@@ -2181,7 +2181,7 @@ function IssueListView() {
                 label="在 GitHub 開啟 Issue 清單"
                 tooltip="在 GitHub 開啟 Issue 清單"
                 size="xs"
-                variant="ghost"
+                variant="outline"
                 onPress={() => openIssue(repoIssuesUrl)}
               />
             )}
@@ -2358,7 +2358,7 @@ function IssueListView() {
                 />
               </>
             ) : null}
-            <Button variant="ghost" size="xs" onPress={clearFilters}>
+            <Button variant="outline" size="xs" onPress={clearFilters}>
               清除篩選
             </Button>
           </Stack>
@@ -2490,7 +2490,7 @@ function IssueListView() {
             更新於 <RelativeTime at={current.fetchedAt} />
           </Text>
           {hasMore && currentLimit < MAX_VISIBLE ? (
-            <Button variant="ghost" size="xs" disabled={busy} onPress={loadMore}>
+            <Button variant="outline" size="xs" disabled={busy} onPress={loadMore}>
               載入更多
             </Button>
           ) : (
@@ -2739,7 +2739,7 @@ function LinkedWorkspaceCard({ workspaces }: { workspaces: LinkedWorkspace[] }) 
                         <Badge tone={status.tone}>{status.label}</Badge>
                       ) : (
                         <Button
-                          variant="ghost"
+                          variant="outline"
                           size="xs"
                           icon={status.icon}
                           tone={status.tone}
@@ -2916,7 +2916,7 @@ function EditIssueForm({
           </Callout>
         )}
         <Row justify="end">
-          <Button variant="ghost" size="xs" disabled={busy} onPress={onCancel}>
+          <Button variant="outline" size="xs" disabled={busy} onPress={onCancel}>
             取消
           </Button>
           <Button size="xs" disabled={busy || !title.trim()} onPress={onSave}>
@@ -2958,7 +2958,7 @@ function LinkedPullRequestsCard({
                 label={`在 GitHub 開啟 PR #${pullRequest.number}`}
                 tooltip="在 GitHub 開啟"
                 size="xs"
-                variant="ghost"
+                variant="outline"
                 onPress={() => openIssue(pullRequest.url)}
               />
             </Box>
@@ -2990,7 +2990,7 @@ function CreatedPromptCard() {
               不會自動送出。
             </Text>
           </Stack>
-          <Button variant="ghost" size="xs" onPress={() => set(createdPrompt, null)}>
+          <Button variant="outline" size="xs" onPress={() => set(createdPrompt, null)}>
             關閉
           </Button>
         </Row>
@@ -3131,7 +3131,7 @@ function EditCommentEditor({
         />
       )}
       <Row justify="end">
-        <Button variant="ghost" size="xs" disabled={disabled} onPress={onCancel}>
+        <Button variant="outline" size="xs" disabled={disabled} onPress={onCancel}>
           取消
         </Button>
         <Button size="xs" disabled={disabled || !body.trim()} onPress={onSave}>
@@ -3402,7 +3402,7 @@ function IssueDetailView({ issue: selectedIssue }: { issue: GitHubIssue }) {
                 {canModify && (
                   <>
                     <Button
-                      variant="ghost"
+                      variant="outline"
                       size="xs"
                       disabled={
                         controlsDisabled ||
@@ -3419,7 +3419,7 @@ function IssueDetailView({ issue: selectedIssue }: { issue: GitHubIssue }) {
                       編輯
                     </Button>
                     <Button
-                      variant="ghost"
+                      variant="outline"
                       tone="danger"
                       size="xs"
                       disabled={commentActionsDisabled}
@@ -3430,7 +3430,7 @@ function IssueDetailView({ issue: selectedIssue }: { issue: GitHubIssue }) {
                   </>
                 )}
                 <Button
-                  variant="ghost"
+                  variant="outline"
                   size="xs"
                   disabled={controlsDisabled || currentEditingComment?.id === comment.id}
                   onPress={() => quoteComment(comment)}
@@ -3455,7 +3455,7 @@ function IssueDetailView({ issue: selectedIssue }: { issue: GitHubIssue }) {
                       <Text size="xs">此動作無法復原。</Text>
                       <Row justify="end">
                         <Button
-                          variant="ghost"
+                          variant="outline"
                           size="xs"
                           disabled={controlsDisabled}
                           onPress={cancelDeleteComment}
@@ -3485,7 +3485,7 @@ function IssueDetailView({ issue: selectedIssue }: { issue: GitHubIssue }) {
                     回覆 {comment.author ?? '未知'}
                   </Text>
                   <Button
-                    variant="ghost"
+                    variant="outline"
                     size="xs"
                     disabled={controlsDisabled}
                     onPress={clearReply}
@@ -3629,7 +3629,7 @@ function IssueDetailView({ issue: selectedIssue }: { issue: GitHubIssue }) {
               icon="edit"
               label="編輯 Issue 標題與內文"
               tooltip="編輯 Issue"
-              variant="ghost"
+              variant="outline"
               size="xs"
               disabled={!currentDetail || updating}
               onPress={openEditIssue}
@@ -3885,7 +3885,7 @@ function IssueDetailView({ issue: selectedIssue }: { issue: GitHubIssue }) {
               </Button>
               <Row gap="xs" align="center">
                 <Button
-                  variant="ghost"
+                  variant="outline"
                   size="xs"
                   disabled={currentStartBusy}
                   onPress={() => set(startOpen, false)}
@@ -3984,7 +3984,7 @@ function IssueDetailView({ issue: selectedIssue }: { issue: GitHubIssue }) {
                       以「不予處理」關閉
                     </Button>
                     <Button
-                      variant="ghost"
+                      variant="outline"
                       size="xs"
                       disabled={controlsDisabled}
                       onPress={() => set(pendingState, null)}
@@ -4179,7 +4179,7 @@ function IssueDetailView({ issue: selectedIssue }: { issue: GitHubIssue }) {
                     已載入 {currentDetail.comments.length} 則留言
                   </Text>
                   <Button
-                    variant="ghost"
+                    variant="outline"
                     size="xs"
                     disabled={controlsDisabled || commentsBusy}
                     onPress={() => void loadMoreComments()}
