@@ -66,7 +66,6 @@ import {
   groupByStatus,
   isNote,
   LIST_GROUP_ORDER,
-  neighbourStatuses,
   otherLabels,
   PRIORITY_INFO,
   PRIORITY_ORDER,
@@ -183,8 +182,10 @@ const repoMeta = atom<RepoMeta | null>(null)
 const metaLoading = atom(false)
 const metaProblem = atom<IssuesProblem | null>(null)
 
-// Todo layer: status/priority labels, list/board view, quick add and notes.
-const viewMode = atom<'list' | 'board'>('view-mode', 'list', { persist: 'plugin' })
+// Todo layer: status/priority labels, list view, quick add and notes. The board is a full-page
+// custom editor (src/board/board.ts) that the panel opens with `board.open`.
+const boardBusy = atom(false)
+const boardProblem = atom<IssuesProblem | null>(null)
 const newTodoDraft = atom('')
 const newNoteDraft = atom('')
 const createBusy = atom<'todo' | 'note' | null>(null)
@@ -396,6 +397,24 @@ async function changeIssuePriority(
     set(moveProblem, requestProblem(error))
   } finally {
     set(moveBusy, null)
+  }
+}
+
+async function openBoard(): Promise<void> {
+  if (read(boardBusy)) return
+  set(boardBusy, true)
+  set(boardProblem, null)
+  try {
+    const result = await plugin.request(
+      'board.open',
+      { workspaceId: read(activeWorkspace) ?? undefined },
+      { timeoutMs: 30_000 }
+    )
+    if (result.problem) set(boardProblem, result.problem)
+  } catch (error) {
+    set(boardProblem, requestProblem(error))
+  } finally {
+    set(boardBusy, false)
   }
 }
 
@@ -1770,8 +1789,26 @@ function ProgressSummary({ issues }: { issues: GitHubIssue[] }) {
 function TodoProblems() {
   const currentCreateProblem = read(createProblem)
   const currentMoveProblem = read(moveProblem)
+  const currentBoardProblem = read(boardProblem)
   return (
     <>
+      {currentBoardProblem && (
+        <Callout tone="danger" title="無法開啟看板">
+          <Stack gap="xs">
+            <Text size="xs">{currentBoardProblem.message}</Text>
+            {currentBoardProblem.next && (
+              <Text muted size="xs">
+                {currentBoardProblem.next}
+              </Text>
+            )}
+            <Row justify="end">
+              <Button variant="ghost" size="xs" onPress={() => set(boardProblem, null)}>
+                知道了
+              </Button>
+            </Row>
+          </Stack>
+        </Callout>
+      )}
       {currentCreateProblem && (
         <Callout tone="danger" title="無法建立">
           <Stack gap="xs">
@@ -1811,86 +1848,6 @@ function StatusGroupHeader({ status, count }: { status: TodoStatus; count: numbe
         {count}
       </Text>
     </Row>
-  )
-}
-
-function BoardCard({ issue, status }: { issue: GitHubIssue; status: TodoStatus }) {
-  const { previous, next } = neighbourStatuses(status)
-  const busy = read(moveBusy) !== null
-  return (
-    <Box border radius="md" padding="sm" background="card" gap="xs">
-      <List label={`Issue #${issue.number}`}>
-        <ListItem onPress={() => showDetail(issue)}>
-          <Stack gap="xs">
-            <Text size="xs" weight="semibold" muted={status === 'done'}>
-              {issue.title}
-            </Text>
-            <IssueChips issue={issue} maxLabels={2} />
-            <Text muted size="xs">
-              #{issue.number}
-            </Text>
-          </Stack>
-        </ListItem>
-      </List>
-      <Row justify="between" align="center" gap="xs">
-        {previous ? (
-          <Button
-            variant="ghost"
-            size="xs"
-            disabled={busy}
-            tooltip={`把 #${issue.number} 移到「${STATUS_INFO[previous].name}」`}
-            onPress={() => void changeIssueStatus(issue, previous)}
-          >
-            {`← ${STATUS_INFO[previous].name}`}
-          </Button>
-        ) : (
-          <Box />
-        )}
-        {read(moveBusy) === issue.number && <Spinner label="正在移動" labelHidden />}
-        {next && (
-          <Button
-            variant="ghost"
-            size="xs"
-            disabled={busy}
-            tooltip={`把 #${issue.number} 移到「${STATUS_INFO[next].name}」`}
-            onPress={() => void changeIssueStatus(issue, next)}
-          >
-            {`${STATUS_INFO[next].name} →`}
-          </Button>
-        )}
-      </Row>
-    </Box>
-  )
-}
-
-/** Five columns; scrolls sideways when the sidebar is narrower than the board. */
-function BoardView({ issues }: { issues: GitHubIssue[] }) {
-  const groups = groupByStatus(issues)
-  return (
-    <Box direction="row" gap="sm" scroll="x" align="start">
-      {STATUS_ORDER.map((status) => (
-        <Box
-          key={status}
-          width={208}
-          shrink={false}
-          background="muted"
-          radius="md"
-          padding="sm"
-          gap="sm"
-        >
-          <StatusGroupHeader status={status} count={groups[status].length} />
-          {groups[status].length === 0 ? (
-            <Text muted size="xs">
-              沒有項目
-            </Text>
-          ) : (
-            groups[status].map((issue) => (
-              <BoardCard key={issue.number} issue={issue} status={status} />
-            ))
-          )}
-        </Box>
-      ))}
-    </Box>
   )
 }
 
@@ -2155,7 +2112,7 @@ function IssueListView() {
     rows.push(workspace)
     linkedByIssue.set(workspace.issueNumber, rows)
   }
-  const currentView = read(viewMode)
+  const openingBoard = read(boardBusy)
   const currentTodoDraft = read(newTodoDraft)
   const creatingTodo = read(createBusy) === 'todo'
   const visibleIssues = (current ? patchedIssues(current) : []).filter((issue) => {
@@ -2410,14 +2367,15 @@ function IssueListView() {
 
       <Row gap="xs" align="center">
         <Box grow>
-          <Tabs
-            label="檢視方式"
-            value={currentView}
-            onChange={(value) => set(viewMode, value === 'board' ? 'board' : 'list')}
+          <Button
+            variant="outline"
+            size="xs"
+            disabled={openingBoard}
+            tooltip="在主畫面開一個分頁，用五欄看板拖曳卡片換狀態"
+            onPress={() => void openBoard()}
           >
-            <Tab value="list" label="清單" />
-            <Tab value="board" label="看板" />
-          </Tabs>
+            {openingBoard ? '正在開啟看板…' : '開啟看板（整頁）'}
+          </Button>
         </Box>
         {creatingTodo && (
           <Box width={24} height={24} align="center" justify="center" shrink={false}>
@@ -2506,11 +2464,7 @@ function IssueListView() {
           </EmptyState>
         )}
 
-      {current && todoIssues.length > 0 && currentView === 'board' && (
-        <BoardView issues={todoIssues} />
-      )}
-
-      {current && todoIssues.length > 0 && currentView === 'list' && (
+      {current && todoIssues.length > 0 && (
         <Stack gap="md">
           {LIST_GROUP_ORDER.filter((status) => todoGroups[status].length > 0).map((status) => (
             <Stack key={status} gap="xs">

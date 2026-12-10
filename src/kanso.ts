@@ -271,6 +271,35 @@ export function withPriority<T extends GitHubIssue>(issue: T, priority: TodoPrio
   }
 }
 
+export type BoardSort = 'newest' | 'priority'
+
+/** 高 → 中 → 低 → 未定. */
+function priorityRank(issue: { labels: readonly { name: string }[] }): number {
+  const priority = priorityOf(issue)
+  return priority ? PRIORITY_ORDER.indexOf(priority) : PRIORITY_ORDER.length
+}
+
+/**
+ * The board's five columns, notes left out. `newest` keeps the given order (the worker's
+ * newest-first list); `priority` sorts each column 高 → 中 → 低 → 未定 and keeps that order
+ * within one priority.
+ */
+export function boardColumns<T extends LabelledIssue>(
+  issues: readonly T[],
+  sort: BoardSort
+): Record<TodoStatus, T[]> {
+  const groups = groupByStatus(issues.filter((issue) => !isNote(issue)))
+  if (sort === 'priority') {
+    for (const status of STATUS_ORDER) {
+      groups[status] = groups[status]
+        .map((issue, index) => ({ issue, index }))
+        .sort((a, b) => priorityRank(a.issue) - priorityRank(b.issue) || a.index - b.index)
+        .map((entry) => entry.issue)
+    }
+  }
+  return groups
+}
+
 /** The neighbouring board columns, for the move buttons. */
 export function neighbourStatuses(status: TodoStatus): {
   previous: TodoStatus | null

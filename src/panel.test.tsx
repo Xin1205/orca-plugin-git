@@ -2069,31 +2069,47 @@ test('groups todos by status with priority, checklist and notes', async () => {
   await view.unmount()
 })
 
-test('moves a card to the next board column', async () => {
-  const calls: { number: number; status: string }[] = []
+test('opens the full-page board instead of showing it in the sidebar', async () => {
+  const opened: unknown[] = []
   const view = await mount(panel, {
     host: todoHost({
-      'issues.setStatus': (input: { number: number; status: string }) => {
-        calls.push({ number: input.number, status: input.status })
-        return {
-          ok: true,
-          labels: [{ name: '狀態：準備好', tone: 'neutral' }],
-          state: 'open'
+      'board.open': (input: { workspaceId?: string }) => {
+        opened.push(input)
+        return { ok: true }
+      }
+    })
+  })
+  assert.equal(view.find({ label: '檢視方式' }), null)
+  await view.press({ type: 'Button', text: '開啟看板（整頁）' })
+  await view.settled()
+  assert.deepEqual(opened, [{ workspaceId: 'w1' }])
+  // The sidebar stays the list.
+  assert.ok(view.find({ type: 'ListItem', text: /Write the release notes/ }))
+  assert.equal(view.find({ type: 'Callout' }), null)
+  assert.deepEqual(view.errors, [])
+  assert.deepEqual(view.warnings, [])
+  assert.deepEqual(view.refusals, [])
+  await view.unmount()
+})
+
+test('explains why the board could not open', async () => {
+  const view = await mount(panel, {
+    host: todoHost({
+      'board.open': {
+        problem: {
+          code: 'remote_board',
+          message: '整頁看板只能開在這台電腦上的工作區。',
+          next: '請切換到本機的專案，或先用側欄的清單。'
         }
       }
     })
   })
-  await view.select({ label: '檢視方式' }, 'board')
-  const move = view.find({ type: 'Button', text: '準備好 →' })
-  assert.ok(move)
-  await view.press(move)
+  await view.press({ type: 'Button', text: '開啟看板（整頁）' })
   await view.settled()
-  assert.deepEqual(calls, [{ number: 51, status: 'ready' }])
-  assert.ok(view.find({ text: '準備好 1' }))
-  assert.ok(view.find({ text: '待辦 0' }))
-  assert.deepEqual(view.errors, [])
-  assert.deepEqual(view.warnings, [])
-  assert.deepEqual(view.refusals, [])
+  const callout = view.find({ type: 'Callout' })
+  assert.ok(callout)
+  assert.equal(callout.props.title, '無法開啟看板')
+  assert.ok(view.find({ text: '整頁看板只能開在這台電腦上的工作區。' }))
   await view.unmount()
 })
 
@@ -2180,12 +2196,17 @@ test('shows why a status change failed', async () => {
       }
     })
   })
-  await view.select({ label: '檢視方式' }, 'board')
-  await view.press({ type: 'Button', text: '準備好 →' })
+  const row = view.find({ type: 'ListItem', text: /Plan the next sprint/ })
+  assert.ok(row)
+  await view.press(row)
   await view.settled()
-  const callout = view.find({ type: 'Callout' })
+  await view.press({ type: 'Button', text: '完成' })
+  await view.settled()
+  const callout = view
+    .findAll({ type: 'Callout' })
+    .find((node) => node.props.title === '無法更新狀態或優先度')
   assert.ok(callout)
-  assert.equal(callout.props.title, '無法更新狀態或優先度')
-  assert.ok(view.find({ text: '待辦 1' }))
+  // The issue stays open.
+  assert.equal(view.find({ type: 'Badge', text: '已關閉' }), null)
   await view.unmount()
 })

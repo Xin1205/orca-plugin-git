@@ -1,5 +1,6 @@
 import { assert, test } from 'orca/testing'
 import {
+  boardColumns,
   countChecklist,
   groupByStatus,
   isNote,
@@ -150,4 +151,28 @@ test('maps managed labels to their GitHub colours', () => {
   assert.equal(managedLabel('bug'), null)
   assert.deepEqual(neighbourStatuses('todo'), { previous: null, next: 'ready' })
   assert.deepEqual(neighbourStatuses('done'), { previous: 'review', next: null })
+})
+
+test('builds board columns without notes, optionally by priority', () => {
+  const issue = (number: number, names: string[], state: 'open' | 'closed' = 'open') => ({
+    number,
+    state,
+    labels: names.map(label)
+  })
+  const issues = [
+    issue(1, []),
+    issue(2, ['優先：低']),
+    issue(3, ['筆記']),
+    issue(4, ['優先：高']),
+    issue(5, ['狀態：進行中', '優先：中']),
+    issue(6, [], 'closed'),
+    issue(7, ['優先：高'])
+  ]
+  const newest = boardColumns(issues, 'newest')
+  assert.deepEqual(newest.todo.map((i) => i.number), [1, 2, 4, 7])
+  assert.deepEqual(newest.doing.map((i) => i.number), [5])
+  assert.deepEqual(newest.done.map((i) => i.number), [6])
+  const byPriority = boardColumns(issues, 'priority')
+  // 高 first (keeping their order), then 低, then 未定; the note is left out.
+  assert.deepEqual(byPriority.todo.map((i) => i.number), [4, 7, 2, 1])
 })

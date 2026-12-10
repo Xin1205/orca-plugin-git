@@ -1,3 +1,6 @@
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { assert, mockHost, mountWorker, test } from 'orca/testing'
 import * as main from './worker'
 
@@ -168,5 +171,47 @@ test('rejects invalid todo status, priority and create requests', async () => {
   })
   assert.equal(badRepo.problem?.code, 'invalid_repo')
   assert.deepEqual(worker.refusals, [])
+  await worker.deactivate()
+})
+
+function boardHost(path: string, hostId: string) {
+  return mockHost({
+    results: {
+      'workspace.readContext': { workspaceId: 'w1', branch: 'main', displayName: 'main', terminals: [] },
+      'workspace.list': { workspaces: [{ ...workspace, path, hostId }], truncated: false },
+      'editor.open': { opened: true }
+    }
+  })
+}
+
+test('opens the board on a placeholder file kept out of git', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'issues-board-'))
+  try {
+    const host = boardHost(root, 'local')
+    const worker = await mountWorker(main, { host })
+    const result = await worker.request('board.open', {})
+    assert.deepEqual(result, { ok: true })
+    assert.deepEqual(host.callsOf('editor.open'), [
+      { workspaceId: 'w1', path: '.orca-issues/Issue 看板' }
+    ])
+    assert.equal(await readFile(join(root, '.orca-issues', 'Issue 看板'), 'utf8'), '')
+    assert.match(await readFile(join(root, '.orca-issues', '.gitignore'), 'utf8'), /^\*$/m)
+    // A second open never overwrites what is there.
+    await writeFile(join(root, '.orca-issues', '.gitignore'), 'custom')
+    assert.deepEqual(await worker.request('board.open', {}), { ok: true })
+    assert.equal(await readFile(join(root, '.orca-issues', '.gitignore'), 'utf8'), 'custom')
+    assert.deepEqual(worker.refusals, [])
+    await worker.deactivate()
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+test('refuses the board for a workspace on another machine', async () => {
+  const host = boardHost('/remote/path', 'ssh:box')
+  const worker = await mountWorker(main, { host })
+  const result = await worker.request('board.open', {})
+  assert.equal(result.problem?.code, 'remote_board')
+  assert.deepEqual(host.callsOf('editor.open'), [])
   await worker.deactivate()
 })

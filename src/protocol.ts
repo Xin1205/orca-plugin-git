@@ -364,6 +364,11 @@ declare module 'orca' {
       input: { repo: RepoRef; title: string; kind: 'todo' | 'note' }
       output: IssueCreateResult
     }
+    /** Opens the full-page board (a custom editor) in a tab of the workspace. */
+    'board.open': {
+      input: { workspaceId?: string }
+      output: IssueActionResult
+    }
     'issues.setMilestone': {
       input: { repo: RepoRef; number: number; milestone: number | null }
       output: IssueActionResult

@@ -31,6 +31,7 @@ import {
   startWork
 } from './orca-work'
 import { listBranches } from './git-branches'
+import { BOARD_PATH, ensureBoardFile } from './board-file'
 import { isTodoPriority, isTodoStatus, NOTE_LABEL } from './kanso'
 import {
   isIssueFilter,
@@ -386,7 +387,67 @@ async function resolveWorkspace(
   }
 }
 
+/** Opens the full-page board editor in a tab of the (focused) workspace. */
+async function openBoard(
+  orca: OrcaWorkerApi,
+  requestedId: string | undefined
+): Promise<IssueActionResult> {
+  const resolved = await resolveWorkspace(orca, requestedId)
+  if ('problem' in resolved) return { problem: resolved.problem }
+  const workspace = resolved.workspace
+  if (workspace.hostId && workspace.hostId !== 'local') {
+    return {
+      problem: {
+        code: 'remote_board',
+        message: '整頁看板只能開在這台電腦上的工作區。',
+        next: '請切換到本機的專案，或先用側欄的清單。'
+      }
+    }
+  }
+  try {
+    await ensureBoardFile(workspace.path)
+  } catch (error) {
+    orca.log(`GitHub Issues: could not prepare the board file: ${String(error)}`)
+    return {
+      problem: {
+        code: 'board_file',
+        message: '無法在工作區建立看板用的佔位檔（.orca-issues 資料夾）。',
+        next: '請確認這個資料夾可以寫入，然後再試一次。'
+      }
+    }
+  }
+  try {
+    await orca.host.call('editor.open', { workspaceId: workspace.id, path: BOARD_PATH })
+    return { ok: true }
+  } catch (error) {
+    const code = (error as { code?: string } | null)?.code
+    orca.log(`GitHub Issues: could not open the board: ${String(error)}`)
+    return {
+      problem: {
+        code: 'board_open',
+        message:
+          code === 'capability_denied' || code === 'consent_required'
+            ? '外掛還沒取得「開啟編輯器分頁」的權限（workspace:write）。'
+            : '無法開啟整頁看板。',
+        next:
+          code === 'capability_denied' || code === 'consent_required'
+            ? '請到 Orca 的外掛設定允許這個權限，然後再試一次。'
+            : '看板只能在 Orca 桌面版開啟；請再試一次。'
+      }
+    }
+  }
+}
+
 export default function activate(orca: OrcaWorkerApi): void {
+  orca.panels.handle('board.open', async (input) =>
+    openBoard(orca, typeof input?.workspaceId === 'string' ? input.workspaceId : undefined)
+  )
+
+  orca.commands.register('github-issues.open-board', async () => {
+    const result = await openBoard(orca, undefined)
+    return result.problem ? result.problem.message : '已開啟 Issue 看板。'
+  })
+
   orca.panels.handle('issues.list', async (input) => {
     const request = input ?? {}
     const filter = isIssueFilter(request.filter) ? request.filter : 'open'

@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Issue 看板</title>
+    <link rel="stylesheet" href="./board.css" />
+  </head>
+  <body>
+    <main class="app">
+      <header class="head">
+        <div class="title-row">
+          <div class="title">
+            <h1>Issue 看板</h1>
+            <span id="repo" class="muted"></span>
+          </div>
+          <div class="title-actions">
+            <span id="updated" class="muted small"></span>
+            <button id="refresh" type="button" class="ghost">重新整理</button>
+          </div>
+        </div>
+        <div id="progress" class="progress" hidden>
+          <div id="bar" class="bar" role="img"></div>
+          <div class="progress-text">
+            <span id="summary" class="small"></span>
+            <span id="legend" class="legend small"></span>
+          </div>
+        </div>
+        <div class="toolbar">
+          <form id="add-form" class="composer" autocomplete="off">
+            <input id="add" maxlength="256" placeholder="＋ 新增待辦（按 Enter 在 GitHub 建立 Issue）" aria-label="新增待辦" />
+            <button id="add-button" type="submit">＋ 新增待辦</button>
+          </form>
+          <label class="sort">
+            <span class="muted small">排序</span>
+            <select id="sort" aria-label="排序">
+              <option value="newest">最新</option>
+              <option value="priority">優先度（高 → 低）</option>
+            </select>
+          </label>
+        </div>
+        <p id="error" class="error" role="alert" hidden></p>
+      </header>
+      <p id="empty" class="muted center" hidden></p>
+      <section id="board" class="board" aria-label="看板"></section>
+      <footer id="foot" class="foot" hidden>
+        <button id="more" type="button" class="ghost">載入更多</button>
+      </footer>
+    </main>
+    <script type="module" src="./board.ts"></script>
+  </body>
+</html>

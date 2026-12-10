@@ -11,7 +11,9 @@ decisions, not as a second copy of the README.
 
 ## Non-negotiables
 
-1. **Orca native components only.** No HTML panel, React DOM, global CSS or stylesheets.
+1. **Orca native components only in the sidebar panel.** No HTML panel, React DOM, global CSS or
+   stylesheets there. The one exception is the full-page board (`src/board/`), an HTML custom
+   editor that talks to the same worker through `plugin.request` and never calls GitHub itself.
 2. **No stored GitHub tokens.** Use the existing `gh` login.
 3. **No custom colors.** Use Orca’s tones only: `neutral`, `accent`, `success`, `warning`,
    `danger`.
@@ -35,6 +37,9 @@ decisions, not as a second copy of the README.
 - `src/prompt.ts`: shared issue prompt builder.
 - `src/orca-browser.ts`: Orca browser opening.
 - `src/protocol.ts`: panel ↔ worker contract.
+- `src/board/`: full-page board, a custom editor (HTML + TS) opened on the empty placeholder
+  `.orca-issues/Issue 看板` (`src/board-file.ts`, git-ignored) via `board.open` → `editor.open`.
+  Loads only while its tab is open; no polling.
 
 The worker runs `gh`, `git` and the `orca` CLI as the user. The panel calls it through
 `plugin.request`. Repo identity comes from Orca project metadata or `git`, never the GitHub API.
@@ -149,8 +154,9 @@ validation. `plugin check` must have zero panel warnings. There is no changelog.
 
 ## Security
 
-Capabilities: `trusted-worker`, `workspace:read`, `storage:own`, `settings:own`. Do not request
-terminal, agent-launch or workspace-write host APIs. Never read, write or log GitHub tokens.
+Capabilities: `trusted-worker`, `workspace:read`, `workspace:write` (only for `editor.open` of the
+board placeholder), `storage:own`, `settings:own`. Do not request terminal or agent-launch host
+APIs. Never read, write or log GitHub tokens.
 
 ## Definition of done
 
